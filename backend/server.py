@@ -1,89 +1,563 @@
-from fastapi import FastAPI, APIRouter
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+import os
+import uuid
+import logging
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional, Dict, Any
+
+import bcrypt
+import jwt
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field, EmailStr
+
+# --------------------------------------------------------------------------- #
+# Setup
+# --------------------------------------------------------------------------- #
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+JWT_ALGO = "HS256"
+JWT_SECRET = os.environ["JWT_SECRET"]
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin")
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+app = FastAPI(title="Diwans Wrapping Studio API")
+api = APIRouter(prefix="/api")
+
+logging.basicConfig(level=logging.INFO,
+                    format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+def hash_pw(pw: str) -> str:
+    return bcrypt.hashpw(pw.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_pw(pw: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(pw.encode(), hashed.encode())
+    except Exception:
+        return False
+
+
+def make_token(username: str) -> str:
+    payload = {
+        "sub": username,
+        "exp": datetime.now(timezone.utc) + timedelta(days=7),
+        "type": "access",
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
+
+
+async def get_current_admin(request: Request) -> dict:
+    auth = request.headers.get("Authorization", "")
+    token = None
+    if auth.startswith("Bearer "):
+        token = auth[7:]
+    if not token:
+        token = request.cookies.get("access_token")
+    if not token:
+        raise HTTPException(401, "Not authenticated")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGO])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(401, "Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(401, "Invalid token")
+    user = await db.users.find_one({"username": payload["sub"]}, {"_id": 0, "password_hash": 0})
+    if not user:
+        raise HTTPException(401, "User not found")
+    return user
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# --------------------------------------------------------------------------- #
+# Models
+# --------------------------------------------------------------------------- #
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class I18n(BaseModel):
+    nl: str = ""
+    en: str = ""
+    fr: str = ""
+
+
+class ContactInfo(BaseModel):
+    address: str = "Brugsesteenweg 387, 8520 Kuurne"
+    email: str = "diwancreations786@gmail.com"
+    phone: str = "+32 484 65 49 20"
+    whatsapp: str = "+32484654920"
+    hours_nl: str = "Ma - Za: 09:00 - 18:00"
+    hours_en: str = "Mon - Sat: 09:00 - 18:00"
+    hours_fr: str = "Lun - Sam: 09:00 - 18:00"
+
+
+class SiteContent(BaseModel):
+    logo_url: str = ""
+    hero_image_url: str = ""
+    hero_title: I18n = I18n(
+        nl="UNIEK. STOER. ONGEËVENAARD.",
+        en="UNIQUE. BOLD. UNMATCHED.",
+        fr="UNIQUE. AUDACIEUX. INÉGALÉ.",
+    )
+    hero_subtitle: I18n = I18n(
+        nl="Premium car wrapping & detailing in het hart van Kuurne. Van full wraps tot chrome delete — wij maken jouw wagen één van een soort.",
+        en="Premium car wrapping & detailing in the heart of Kuurne. From full wraps to chrome delete — we make your car one of a kind.",
+        fr="Car wrapping et detailing premium au cœur de Kuurne. Du wrap intégral au chrome delete — nous rendons votre voiture unique.",
+    )
+    about_title: I18n = I18n(
+        nl="DE STUDIO ACHTER DE WRAP",
+        en="THE STUDIO BEHIND THE WRAP",
+        fr="LE STUDIO DERRIÈRE LE WRAP",
+    )
+    about_text: I18n = I18n(
+        nl="Diwans Wrapping Studio is jouw partner voor hoogwaardige car wrapping in België. Met oog voor detail, premium materialen en jaren ervaring transformeren we elk voertuig — van dagelijkse wagen tot exotische bolide.",
+        en="Diwans Wrapping Studio is your partner for high-end car wrapping in Belgium. With an eye for detail, premium materials and years of experience, we transform every vehicle — from daily driver to exotic supercar.",
+        fr="Diwans Wrapping Studio est votre partenaire pour le wrap automobile haut de gamme en Belgique. Avec un souci du détail, des matériaux premium et des années d'expérience, nous transformons chaque véhicule.",
+    )
+    contact: ContactInfo = ContactInfo()
+
+
+class ServiceModel(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    slug: str
+    image_url: str = ""
+    title: I18n
+    description: I18n
+    order: int = 0
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
+class ServiceUpsert(BaseModel):
+    slug: str
+    image_url: str = ""
+    title: I18n
+    description: I18n
+    order: int = 0
+
+
+class PricingCell(BaseModel):
+    basic: str
+    premium: str
+    specialty: str
+
+
+class PricingMatrix(BaseModel):
+    small: PricingCell
+    medium: PricingCell
+    large: PricingCell
+    label_size: I18n = I18n(nl="Voertuig grootte", en="Vehicle size", fr="Taille du véhicule")
+    label_basic: I18n = I18n(nl="Basic afwerking", en="Basic finish", fr="Finition basique")
+    label_premium: I18n = I18n(nl="Premium afwerking", en="Premium finish", fr="Finition premium")
+    label_specialty: I18n = I18n(nl="Specialty afwerking", en="Specialty finish", fr="Finition spécialisée")
+    note_basic: I18n = I18n(nl="Standaard kleur, vlakke oppervlakken", en="Standard colour, flat surfaces", fr="Couleur standard, surfaces planes")
+    note_premium: I18n = I18n(nl="Mat, glans + enkele rondingen", en="Matte, gloss + some curves", fr="Mat, brillant + quelques courbes")
+    note_specialty: I18n = I18n(nl="Carbon, geborsteld, color-shift, complexe rondingen", en="Carbon, brushed, color-shift, complex curves", fr="Carbone, brossé, color-shift, courbes complexes")
+    label_small: I18n = I18n(nl="Kleine wagen / stadswagen", en="Small car / city car", fr="Petite voiture / citadine")
+    label_medium: I18n = I18n(nl="Middelgrote wagen / sedan", en="Medium car / sedan", fr="Voiture moyenne / berline")
+    label_large: I18n = I18n(nl="Grote wagen / SUV", en="Large vehicle / SUV", fr="Grand véhicule / SUV")
+
+
+class GalleryItem(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    image_url: str
+    caption: str = ""
+    order: int = 0
+
+
+class GalleryUpsert(BaseModel):
+    image_url: str
+    caption: str = ""
+    order: int = 0
+
+
+class ContactIn(BaseModel):
+    name: str
+    email: EmailStr
+    phone: Optional[str] = ""
+    message: str
+
+
+class MessageOut(BaseModel):
+    id: str
+    name: str
+    email: str
+    phone: str = ""
+    message: str
+    created_at: str
+    read: bool = False
+
+
+# --------------------------------------------------------------------------- #
+# Auth routes
+# --------------------------------------------------------------------------- #
+@api.post("/auth/login")
+async def login(payload: LoginIn, response: Response):
+    user = await db.users.find_one({"username": payload.username})
+    if not user or not verify_pw(payload.password, user["password_hash"]):
+        raise HTTPException(401, "Invalid credentials")
+    token = make_token(payload.username)
+    response.set_cookie(
+        key="access_token", value=token, httponly=True,
+        secure=False, samesite="lax", max_age=7 * 24 * 3600, path="/",
+    )
+    return {"token": token, "username": payload.username}
+
+
+@api.post("/auth/logout")
+async def logout(response: Response, _admin: dict = Depends(get_current_admin)):
+    response.delete_cookie("access_token", path="/")
+    return {"ok": True}
+
+
+@api.get("/auth/me")
+async def me(admin: dict = Depends(get_current_admin)):
+    return admin
+
+
+# --------------------------------------------------------------------------- #
+# Site content
+# --------------------------------------------------------------------------- #
+async def _get_content_doc() -> dict:
+    doc = await db.site_content.find_one({"_id": "singleton"})
+    if not doc:
+        default = SiteContent().model_dump()
+        await db.site_content.insert_one({"_id": "singleton", **default})
+        doc = await db.site_content.find_one({"_id": "singleton"})
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/content")
+async def get_content():
+    return await _get_content_doc()
+
+
+@api.put("/content")
+async def update_content(payload: SiteContent, _admin: dict = Depends(get_current_admin)):
+    data = payload.model_dump()
+    await db.site_content.update_one({"_id": "singleton"}, {"$set": data}, upsert=True)
+    return data
+
+
+# --------------------------------------------------------------------------- #
+# Services
+# --------------------------------------------------------------------------- #
+@api.get("/services")
+async def list_services():
+    cursor = db.services.find({}, {"_id": 0}).sort("order", 1)
+    return await cursor.to_list(100)
+
+
+@api.post("/services")
+async def create_service(payload: ServiceUpsert, _admin: dict = Depends(get_current_admin)):
+    item = ServiceModel(**payload.model_dump())
+    await db.services.insert_one(item.model_dump())
+    return item.model_dump()
+
+
+@api.put("/services/{sid}")
+async def update_service(sid: str, payload: ServiceUpsert, _admin: dict = Depends(get_current_admin)):
+    res = await db.services.update_one({"id": sid}, {"$set": payload.model_dump()})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    doc = await db.services.find_one({"id": sid}, {"_id": 0})
+    return doc
+
+
+@api.delete("/services/{sid}")
+async def delete_service(sid: str, _admin: dict = Depends(get_current_admin)):
+    await db.services.delete_one({"id": sid})
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Pricing
+# --------------------------------------------------------------------------- #
+async def _get_pricing_doc() -> dict:
+    doc = await db.pricing.find_one({"_id": "singleton"})
+    if not doc:
+        default = PricingMatrix(
+            small=PricingCell(basic="€1500 - €2000", premium="€2000 - €2500", specialty="€2500 - €3000+"),
+            medium=PricingCell(basic="€1800 - €2500", premium="€2500 - €3000", specialty="€3000 - €4000+"),
+            large=PricingCell(basic="€2200 - €3000", premium="€3000 - €4000", specialty="€4000 - €5500+"),
+        ).model_dump()
+        await db.pricing.insert_one({"_id": "singleton", **default})
+        doc = await db.pricing.find_one({"_id": "singleton"})
+    doc.pop("_id", None)
+    return doc
+
+
+@api.get("/pricing")
+async def get_pricing():
+    return await _get_pricing_doc()
+
+
+@api.put("/pricing")
+async def update_pricing(payload: PricingMatrix, _admin: dict = Depends(get_current_admin)):
+    data = payload.model_dump()
+    await db.pricing.update_one({"_id": "singleton"}, {"$set": data}, upsert=True)
+    return data
+
+
+# --------------------------------------------------------------------------- #
+# Gallery
+# --------------------------------------------------------------------------- #
+@api.get("/gallery")
+async def list_gallery():
+    cursor = db.gallery.find({}, {"_id": 0}).sort("order", 1)
+    return await cursor.to_list(200)
+
+
+@api.post("/gallery")
+async def add_gallery(payload: GalleryUpsert, _admin: dict = Depends(get_current_admin)):
+    item = GalleryItem(**payload.model_dump())
+    await db.gallery.insert_one(item.model_dump())
+    return item.model_dump()
+
+
+@api.put("/gallery/{gid}")
+async def update_gallery(gid: str, payload: GalleryUpsert, _admin: dict = Depends(get_current_admin)):
+    res = await db.gallery.update_one({"id": gid}, {"$set": payload.model_dump()})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    return await db.gallery.find_one({"id": gid}, {"_id": 0})
+
+
+@api.delete("/gallery/{gid}")
+async def delete_gallery(gid: str, _admin: dict = Depends(get_current_admin)):
+    await db.gallery.delete_one({"id": gid})
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Contact / Messages
+# --------------------------------------------------------------------------- #
+@api.post("/contact")
+async def submit_contact(payload: ContactIn):
+    msg = {
+        "id": str(uuid.uuid4()),
+        "name": payload.name,
+        "email": payload.email,
+        "phone": payload.phone or "",
+        "message": payload.message,
+        "created_at": now_iso(),
+        "read": False,
+    }
+    await db.messages.insert_one(msg)
+    return {"ok": True, "id": msg["id"]}
+
+
+@api.get("/messages")
+async def list_messages(_admin: dict = Depends(get_current_admin)):
+    cursor = db.messages.find({}, {"_id": 0}).sort("created_at", -1)
+    return await cursor.to_list(500)
+
+
+@api.patch("/messages/{mid}")
+async def mark_message(mid: str, body: Dict[str, Any], _admin: dict = Depends(get_current_admin)):
+    await db.messages.update_one({"id": mid}, {"$set": {"read": bool(body.get("read", True))}})
+    return {"ok": True}
+
+
+@api.delete("/messages/{mid}")
+async def delete_message(mid: str, _admin: dict = Depends(get_current_admin)):
+    await db.messages.delete_one({"id": mid})
+    return {"ok": True}
+
+
+@api.get("/messages/unread-count")
+async def unread_count(_admin: dict = Depends(get_current_admin)):
+    count = await db.messages.count_documents({"read": False})
+    return {"count": count}
+
+
+# --------------------------------------------------------------------------- #
+# Health
+# --------------------------------------------------------------------------- #
+@api.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"service": "Diwans Wrapping Studio API", "status": "ok"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+# --------------------------------------------------------------------------- #
+# Seeding
+# --------------------------------------------------------------------------- #
+DEFAULT_SERVICES = [
+    {
+        "slug": "full-wraps",
+        "image_url": "https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&q=80",
+        "title": {
+            "nl": "Full Vehicle Wraps",
+            "en": "Full Vehicle Wraps",
+            "fr": "Wrap Intégral",
+        },
+        "description": {
+            "nl": "Transformeer je voertuig volledig met een full wrap die de complete kleur of het ontwerp verandert. Een full wrap bedekt elk gelakt oppervlak en geeft je auto een gloednieuwe look zonder permanente lakwerk. Of je nu kiest voor een sleek matte finish, een stoere glanskleur of een custom ontwerp — full wraps beschermen je originele lak en draaien hoofden waar je gaat.",
+            "en": "Transform your vehicle completely with a full wrap that changes its entire color or design. A full wrap covers every painted surface, giving your car a brand-new look without the need for a permanent paint job. Whether you prefer a sleek matte finish, a bold gloss color, or a custom-printed design, full wraps protect your original paint while turning heads wherever you go.",
+            "fr": "Transformez complètement votre véhicule avec un wrap intégral qui change toute sa couleur ou son design. Un wrap intégral couvre chaque surface peinte, donnant à votre voiture un tout nouveau look sans peinture permanente. Que vous préfériez une finition mate, une couleur brillante audacieuse ou un design personnalisé, les wraps intégraux protègent votre peinture d'origine.",
+        },
+        "order": 1,
+    },
+    {
+        "slug": "partial-wraps",
+        "image_url": "https://images.unsplash.com/photo-1611016186353-9af58c69a533?auto=format&fit=crop&q=80",
+        "title": {
+            "nl": "Partial Wraps",
+            "en": "Partial Wraps",
+            "fr": "Wrap Partiel",
+        },
+        "description": {
+            "nl": "Een partial wrap geeft dezelfde impact als een full wrap — maar met een gerichte aanpak. Je kunt specifieke delen wrappen zoals de motorkap, het dak, de kofferbak of de zijkanten. Deze optie is kosteneffectief en zeer aanpasbaar — je behoudt de fabriekskleur terwijl je het uiterlijk verbetert met gedurfde graphics, logo's of accentkleuren.",
+            "en": "A partial wrap offers the same impact as a full wrap—but with a more targeted approach. You can wrap specific sections like the hood, roof, trunk, or sides to add unique flair or highlight your brand. This option is cost-effective yet highly customizable, allowing you to maintain your car's factory color while enhancing its overall appearance with bold graphics, logos, or accent colors.",
+            "fr": "Un wrap partiel offre le même impact qu'un wrap intégral — avec une approche plus ciblée. Vous pouvez wrapper des sections spécifiques comme le capot, le toit, le coffre ou les côtés pour ajouter du style ou mettre en valeur votre marque.",
+        },
+        "order": 2,
+    },
+    {
+        "slug": "tinting",
+        "image_url": "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&q=80",
+        "title": {
+            "nl": "Window Tinting & Light Tinting",
+            "en": "Window Tinting & Light Tinting",
+            "fr": "Vitres Teintées & Phares Teintés",
+        },
+        "description": {
+            "nl": "Verhoog privacy, comfort en stijl met professionele raam- en koplamptinting. Onze premium folies verminderen verblinding, blokkeren schadelijke UV-stralen en houden je voertuig koeler. Voor koplampen en achterlichten biedt tinting een sleek, modern uiterlijk zonder de zichtbaarheid of veiligheid in gevaar te brengen. Alle tints worden met precisie aangebracht volgens de lokale wetgeving.",
+            "en": "Enhance privacy, comfort, and style with professional window and headlight tinting. Our premium films reduce glare, block harmful UV rays, and keep your vehicle cooler inside. For headlights and taillights, tinting offers a sleek, modern look without compromising visibility or safety. All tints are applied with precision to meet local regulations and deliver a flawless finish.",
+            "fr": "Améliorez la confidentialité, le confort et le style avec un teintage professionnel des vitres et des phares. Nos films premium réduisent l'éblouissement, bloquent les rayons UV nocifs et gardent votre véhicule plus frais.",
+        },
+        "order": 3,
+    },
+    {
+        "slug": "dechroming",
+        "image_url": "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&q=80",
+        "title": {
+            "nl": "Dechroming / Chrome Delete",
+            "en": "Dechroming / Chrome Delete",
+            "fr": "Dechromage / Chrome Delete",
+        },
+        "description": {
+            "nl": "Voor een clean, stealthy look vervangt onze dechroming-service (of chrome delete) glanzende chromen accenten door matte, satijnen of glanzend zwarte afwerkingen. Van raamomlijstingen en grilles tot badges en sierlijsten — wij geven je voertuig een uniform, verfijnd uiterlijk dat moderne designtrends complementeert.",
+            "en": "If you prefer a clean, stealthy look, our dechroming (or chrome delete) service replaces shiny chrome trims with matte, satin, or gloss black finishes. From window surrounds and grilles to badges and trims, we give your vehicle a uniform, sophisticated appearance that complements modern design trends.",
+            "fr": "Si vous préférez un look propre et discret, notre service de dechromage remplace les garnitures chromées brillantes par des finitions noires mates, satinées ou brillantes. Des contours de fenêtres aux grilles, badges et garnitures.",
+        },
+        "order": 4,
+    },
+    {
+        "slug": "wrap-removal",
+        "image_url": "https://images.unsplash.com/photo-1600705722908-bab1e61c0b4d?auto=format&fit=crop&q=80",
+        "title": {
+            "nl": "Wrap Removal & Onderhoud",
+            "en": "Wrap Removal & Maintenance",
+            "fr": "Retrait & Entretien de Wrap",
+        },
+        "description": {
+            "nl": "Wanneer het tijd is voor verandering kunnen onze experten je bestaande wrap veilig verwijderen zonder de originele lak te beschadigen. We bieden ook professionele reinigings- en onderhoudsdiensten om je wrap fris en levendig te houden. Goede zorg zorgt voor een langere levensduur en een optimaal uiterlijk — een investering die we beschermen.",
+            "en": "When it's time for a change, our expert technicians can safely remove your existing wrap without damaging the original paint. We also offer professional cleaning and maintenance services to keep your wrap looking fresh and vibrant. Proper care ensures longer lifespan and optimal appearance—protecting your investment over time.",
+            "fr": "Quand il est temps de changer, nos techniciens experts peuvent retirer votre wrap existant en toute sécurité sans endommager la peinture d'origine. Nous offrons également des services de nettoyage et d'entretien professionnels.",
+        },
+        "order": 5,
+    },
+]
 
-# Include the router in the main app
-app.include_router(api_router)
+DEFAULT_GALLERY = [
+    "https://images.unsplash.com/photo-1503376760366-5a413e837923?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1600705722908-bab1e61c0b4d?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1611016186353-9af58c69a533?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&q=80",
+]
 
+DEFAULT_LOGO_URL = "https://customer-assets.emergentagent.com/job_33403132-691c-4d7d-bbc0-afdeddaec5ec/artifacts/kzmv25ls_480197426_9833158876703591_2662934454290454722_n-Photoroom.png"
+DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1603584173870-7f23fdae1b7a?auto=format&fit=crop&q=80"
+
+
+@app.on_event("startup")
+async def on_startup():
+    # Seed admin
+    existing = await db.users.find_one({"username": ADMIN_USERNAME})
+    if not existing:
+        await db.users.insert_one({
+            "username": ADMIN_USERNAME,
+            "password_hash": hash_pw(ADMIN_PASSWORD),
+            "role": "admin",
+            "created_at": now_iso(),
+        })
+        logger.info(f"Seeded admin user: {ADMIN_USERNAME}")
+    elif not verify_pw(ADMIN_PASSWORD, existing["password_hash"]):
+        await db.users.update_one(
+            {"username": ADMIN_USERNAME},
+            {"$set": {"password_hash": hash_pw(ADMIN_PASSWORD)}},
+        )
+        logger.info("Updated admin password")
+
+    # Seed site content
+    content_doc = await db.site_content.find_one({"_id": "singleton"})
+    if not content_doc:
+        default = SiteContent(logo_url=DEFAULT_LOGO_URL, hero_image_url=DEFAULT_HERO_IMAGE).model_dump()
+        await db.site_content.insert_one({"_id": "singleton", **default})
+        logger.info("Seeded site content")
+    else:
+        # Ensure logo + hero set if empty
+        update = {}
+        if not content_doc.get("logo_url"):
+            update["logo_url"] = DEFAULT_LOGO_URL
+        if not content_doc.get("hero_image_url"):
+            update["hero_image_url"] = DEFAULT_HERO_IMAGE
+        if update:
+            await db.site_content.update_one({"_id": "singleton"}, {"$set": update})
+
+    # Seed pricing
+    if not await db.pricing.find_one({"_id": "singleton"}):
+        await _get_pricing_doc()
+        logger.info("Seeded pricing matrix")
+
+    # Seed services
+    if await db.services.count_documents({}) == 0:
+        for svc in DEFAULT_SERVICES:
+            item = ServiceModel(**svc)
+            await db.services.insert_one(item.model_dump())
+        logger.info("Seeded default services")
+
+    # Seed gallery
+    if await db.gallery.count_documents({}) == 0:
+        for idx, url in enumerate(DEFAULT_GALLERY):
+            item = GalleryItem(image_url=url, caption="", order=idx)
+            await db.gallery.insert_one(item.model_dump())
+        logger.info("Seeded default gallery")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    client.close()
+
+
+# Mount router & CORS
+app.include_router(api)
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
