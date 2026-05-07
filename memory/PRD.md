@@ -18,22 +18,27 @@ Klant wil een professionele, stoere car-wrapping website met:
 
 ## What's been implemented (2026-02-05)
 ### Backend (`/app/backend/server.py`)
-- Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`
+- Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-credentials`
 - CMS singleton: `GET/PUT /api/content` (logo, hero, about, contact info)
 - Services CRUD: `/api/services` (5 seeded)
 - Pricing matrix: `GET/PUT /api/pricing` (3×3 with i18n labels)
 - Gallery CRUD: `/api/gallery` (8 seeded)
+- Videos CRUD: `/api/videos` (2 seeded YouTube URLs)
+- Custom pages CMS: `/api/pages` (CRUD with block-based content: heading/paragraph/columns/table/image)
 - Contact + Messages: `POST /api/contact`, `GET /api/messages`, `PATCH/DELETE /api/messages/{id}`, `GET /api/messages/unread-count`
-- Startup seeds admin user, content, services, pricing, gallery
 
 ### Frontend
-- Public: `/`, `/services`, `/pricing`, `/gallery`, `/contact` — black/gold theme, Anton hero typography, language switcher (NL/EN/FR), bento services grid, animated cards, contact form with toast
-- Admin: `/admin/login`, `/admin` with sidebar tabs (Content, Services, Pricing, Gallery, Messages), full CRUD UI with i18n input fields and image upload (base64)
-- i18n via React context + LangCtx, persisted in localStorage
+- Public: `/`, `/services`, `/pricing`, `/gallery`, `/contact`, `/p/:slug` (custom pages) — black/gold theme, Anton hero typography, NL/EN/FR i18n
+- Home sections: Hero, About, Process (4 steps), Services bento, Why Diwans, Pricing teaser, Videos (1 hero + thumbnail switcher), Gallery, FAQ (5 items), Contact
+- Contact: Google Maps embed of Brugsesteenweg 387 Kuurne
+- SEO: per-page useSEO hook (title + description), full Open Graph + Twitter + JSON-LD AutoBodyShop in index.html, robots.txt, sitemap.xml
+- Admin: `/admin/login`, `/admin` with sidebar tabs Content / Services / Pricing / Gallery / Videos / Pages / Messages / Account — full CRUD, image upload (base64), custom page block editor (auto-create + edit + reorder blocks), credential change form
+- "Made with Emergent" badge fully removed (anchor + injected script)
 
-### Tested (iteration_1.json)
-- Backend 16/16 pytest pass
-- Frontend 100% — all pages, language toggle, contact submit, admin login + tabs + save flows verified
+### Tested
+- iteration_1.json — backend 16/16 + frontend 100%
+- iteration_2.json — 30/30 backend, frontend identified 2 HIGH issues (badge re-injection, Pages prompt UX)
+- iteration_3.json — both HIGH issues resolved, 100% green
 
 ## Personas
 - **Eigenaar (admin)**: beheert content, prijzen, gallery, leest contactberichten
