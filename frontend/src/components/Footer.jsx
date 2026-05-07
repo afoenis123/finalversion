@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Mail, Phone, MessageCircle } from "lucide-react";
+import { MapPin, Mail, Phone, MessageCircle, Instagram } from "lucide-react";
 import { useLang } from "../lib/i18n";
 import api from "../lib/api";
 
@@ -21,11 +21,11 @@ export default function Footer() {
                 <div>
                     <div className="flex items-center gap-3 mb-4">
                         {content?.logo_url ? (
-                            <img src={content.logo_url} alt="Diwans" className="h-14 w-14 object-contain" />
+                            <img src={content.logo_url} alt="Diwans Wrapping Studio" className="h-20 w-auto object-contain" />
                         ) : null}
                         <div>
-                            <div className="font-display text-2xl">DIWANS</div>
-                            <div className="text-[10px] uppercase tracking-[0.3em] text-gold">Wrapping Studio</div>
+                            <div className="font-display text-3xl">DIWANS</div>
+                            <div className="text-[10px] uppercase tracking-[0.3em] text-gold mt-1">Wrapping Studio</div>
                         </div>
                     </div>
                     <p className="text-sm text-white/60 leading-relaxed">{i18nVal(content?.about_text)}</p>
@@ -41,6 +41,8 @@ export default function Footer() {
                             <a href={`tel:${(c.phone || "").replace(/\s/g, "")}`} className="hover:text-gold">{c.phone}</a></li>
                         <li className="flex gap-3"><MessageCircle size={16} className="text-gold mt-0.5" />
                             <a href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer" className="hover:text-gold">WhatsApp</a></li>
+                        <li className="flex gap-3"><Instagram size={16} className="text-gold mt-0.5" />
+                            <a href="https://www.instagram.com/diwanswrappingstudio/" target="_blank" rel="noreferrer" className="hover:text-gold">@diwanswrappingstudio</a></li>
                     </ul>
                 </div>
 

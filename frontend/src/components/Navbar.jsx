@@ -38,13 +38,13 @@ export default function Navbar() {
             <div className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between">
                 <Link to="/" data-testid="logo-link" className="flex items-center gap-3">
                     {logoUrl ? (
-                        <img src={logoUrl} alt="Diwans" className="h-12 w-12 object-contain" />
+                        <img src={logoUrl} alt="Diwans Wrapping Studio" className="h-16 md:h-20 w-auto object-contain" />
                     ) : (
-                        <div className="h-12 w-12 rounded bg-gold/10 border border-gold/40" />
+                        <div className="h-16 w-16 rounded bg-gold/10 border border-gold/40" />
                     )}
                     <div className="hidden sm:block">
-                        <div className="font-display text-xl tracking-wider leading-none">DIWANS</div>
-                        <div className="text-[10px] uppercase tracking-[0.3em] text-gold">Wrapping Studio</div>
+                        <div className="font-display text-2xl tracking-wider leading-none">DIWANS</div>
+                        <div className="text-[10px] uppercase tracking-[0.3em] text-gold mt-1">Wrapping Studio</div>
                     </div>
                 </Link>
 

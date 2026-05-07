@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 4 frontend smoke verification: Instagram section, navbar/footer logo size changes, and regression for videos + contact map. All checks pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_items": [
+    "[data-testid=home-instagram] is rendered on Home",
+    "[data-testid=ig-cta] href=https://www.instagram.com/diwanswrappingstudio/ target=_blank",
+    "[data-testid=ig-tile-0..8] all 9 tiles present, each linking to https://www.instagram.com/diwanswrappingstudio/",
+    "DOM order: home-videos -> home-instagram -> home-faq (videos_before_ig: True, ig_before_faq: True)",
+    "Footer contains Instagram link with text '@diwanswrappingstudio' pointing to correct IG URL",
+    "Navbar logo image height = 80px (>= 60px requirement); class 'h-16 md:h-20 w-auto object-contain'",
+    "No #emergent-badge in DOM on home and contact pages",
+    "Videos section iframe present (data-testid=video-player); clicking video-thumb-1 switches src as expected",
+    "Contact page Google Maps iframe present (https://www.google.com/maps?q=Brugsesteenweg+387,+8520+Kuurne,+Belgium&output=embed)"
+  ],
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: Home.jsx 'VOLG ONS OP' header is hardcoded in Dutch instead of using i18nVal for NL/EN/FR (the body copy is i18n'd correctly). Consider translating the heading too: NL 'Volg ons op', EN 'Follow us on', FR 'Suivez-nous sur'.",
+    "Minor: ig-tile images reuse gallery items; if gallery has fewer than 9 images, fewer than 9 tiles will be rendered (current page shows 9 tiles, OK)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (not tested per request)", "frontend": "100%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iteration 4 only added Instagram homepage section + larger logos in Navbar/Footer. Backend untouched. Admin Pages CRUD was tested in iteration 3 and not re-tested here."
+}

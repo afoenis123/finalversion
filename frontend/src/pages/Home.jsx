@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDownRight, ArrowRight, Award, Sparkles, Wrench, ShieldCheck, PlayCircle, ChevronDown } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Award, Sparkles, Wrench, ShieldCheck, PlayCircle, ChevronDown, Instagram } from "lucide-react";
 import api from "../lib/api";
 import { useLang } from "../lib/i18n";
 import { useSEO } from "../lib/seo";
@@ -358,6 +358,72 @@ export default function Home() {
                     </div>
                 </section>
             )}
+
+            {/* Instagram */}
+            <section className="py-24 md:py-32 px-6 md:px-12 max-w-7xl mx-auto" data-testid="home-instagram">
+                <div className="grid lg:grid-cols-12 gap-10 items-center mb-12">
+                    <div className="lg:col-span-5">
+                        <div className="text-gold uppercase text-xs tracking-[0.4em] mb-3">// social</div>
+                        <h2 className="font-display text-5xl md:text-7xl leading-none mb-6">
+                            <span className="block">VOLG ONS OP</span>
+                            <span className="block bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] bg-clip-text text-transparent">INSTAGRAM</span>
+                        </h2>
+                        <p className="text-white/70 mb-8 leading-relaxed max-w-md">
+                            {i18nVal({
+                                nl: "Volg @diwanswrappingstudio voor onze nieuwste projecten, time-lapses en achter-de-schermen — als eerste op de hoogte van wat we bouwen.",
+                                en: "Follow @diwanswrappingstudio for our latest projects, time-lapses and behind-the-scenes — be the first to see what we're building.",
+                                fr: "Suivez @diwanswrappingstudio pour nos derniers projets, time-lapses et coulisses — soyez les premiers informés.",
+                            })}
+                        </p>
+                        <a
+                            href="https://www.instagram.com/diwanswrappingstudio/"
+                            target="_blank"
+                            rel="noreferrer"
+                            data-testid="ig-cta"
+                            className="inline-flex items-center gap-3 px-7 py-4 font-semibold uppercase tracking-widest text-sm text-white relative overflow-hidden group rounded-none"
+                            style={{ background: "linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%)" }}
+                        >
+                            <Instagram size={20} />
+                            <span>@diwanswrappingstudio</span>
+                            <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                        </a>
+                        <div className="mt-6 grid grid-cols-3 gap-px max-w-xs bg-white/10">
+                            <div className="bg-ink p-4 text-center">
+                                <div className="font-display text-2xl text-gold">100%</div>
+                                <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">organic</div>
+                            </div>
+                            <div className="bg-ink p-4 text-center">
+                                <div className="font-display text-2xl text-gold">DAILY</div>
+                                <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">updates</div>
+                            </div>
+                            <div className="bg-ink p-4 text-center">
+                                <div className="font-display text-2xl text-gold">DM</div>
+                                <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">us anytime</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="lg:col-span-7">
+                        <div className="grid grid-cols-3 gap-2">
+                            {gallery.slice(0, 9).map((g, i) => (
+                                <a
+                                    key={g.id || i}
+                                    href="https://www.instagram.com/diwanswrappingstudio/"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    data-testid={`ig-tile-${i}`}
+                                    className="relative aspect-square overflow-hidden group block"
+                                >
+                                    <img src={g.image_url} alt={`Diwans Wrapping Studio Instagram tile ${i + 1}`} className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: "linear-gradient(135deg, rgba(245,133,41,0.85) 0%, rgba(221,42,123,0.85) 50%, rgba(129,52,175,0.85) 100%)" }} />
+                                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                                        <Instagram size={36} className="text-white drop-shadow-lg" strokeWidth={1.5} />
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             {/* FAQ */}
             <section className="py-24 md:py-32 px-6 md:px-12 max-w-5xl mx-auto" data-testid="home-faq">
