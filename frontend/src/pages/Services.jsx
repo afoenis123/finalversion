@@ -3,10 +3,13 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import api from "../lib/api";
 import { useLang } from "../lib/i18n";
+import { useSEO } from "../lib/seo";
 
 export default function Services() {
     const { t, i18nVal } = useLang();
     const [services, setServices] = useState([]);
+
+    useSEO({ title: i18nVal({ nl: "Diensten · Car Wrapping, Tinting, Chrome Delete · Diwans Kuurne", en: "Services · Car Wrapping, Tinting, Chrome Delete · Diwans", fr: "Services · Wrap, Vitres Teintées, Chrome Delete · Diwans" }), description: i18nVal({ nl: "Volledig overzicht: full wraps, partial wraps, raamfolie, chrome delete en wrap onderhoud in Kuurne (West-Vlaanderen).", en: "Full overview of our services: full wraps, partial wraps, window tinting, chrome delete and wrap maintenance in Kuurne, Belgium.", fr: "Aperçu complet: wraps intégraux, partiels, vitres teintées, dechromage et entretien à Kuurne." }) });
 
     useEffect(() => {
         api.get("/services").then((r) => setServices(r.data));

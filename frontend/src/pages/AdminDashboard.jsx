@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { LogOut, Save, Plus, Trash2, Upload, Eye, Mail, Image as ImgIcon, Settings, Tag, FileText, Loader2 } from "lucide-react";
+import { LogOut, Save, Plus, Trash2, Upload, Eye, Mail, Image as ImgIcon, Settings, Tag, FileText, Loader2, Video, Layout, User, ArrowUp, ArrowDown } from "lucide-react";
 import api from "../lib/api";
 import { toast } from "sonner";
 
@@ -9,7 +9,10 @@ const TABS = [
     { key: "services", label: "Services", icon: FileText },
     { key: "pricing", label: "Pricing", icon: Tag },
     { key: "gallery", label: "Gallery", icon: ImgIcon },
+    { key: "videos", label: "Videos", icon: Video },
+    { key: "pages", label: "Pages", icon: Layout },
     { key: "messages", label: "Messages", icon: Mail },
+    { key: "account", label: "Account", icon: User },
 ];
 
 const fileToDataUrl = (file) =>
@@ -82,7 +85,10 @@ export default function AdminDashboard() {
                 {tab === "services" && <ServicesTab />}
                 {tab === "pricing" && <PricingTab />}
                 {tab === "gallery" && <GalleryTab />}
+                {tab === "videos" && <VideosTab />}
+                {tab === "pages" && <PagesTab />}
                 {tab === "messages" && <MessagesTab onChange={() => api.get("/messages/unread-count").then((r) => setUnread(r.data.count))} />}
+                {tab === "account" && <AccountTab />}
             </main>
         </div>
     );
@@ -436,3 +442,266 @@ function MessagesTab({ onChange }) {
         </Section>
     );
 }
+
+function VideosTab() {
+    const [items, setItems] = useState([]);
+    const refresh = () => api.get("/videos").then((r) => setItems(r.data));
+    useEffect(() => { refresh(); }, []);
+
+    const add = async () => {
+        const url = prompt("YouTube URL or embed link:");
+        if (!url) return;
+        await api.post("/videos", { youtube_url: url, title: "", order: items.length + 1 });
+        refresh();
+    };
+    const update = async (v, patch) => {
+        await api.put(`/videos/${v.id}`, { ...v, ...patch });
+        refresh();
+    };
+    const remove = async (id) => { if (!confirm("Delete video?")) return; await api.delete(`/videos/${id}`); refresh(); };
+
+    return (
+        <Section title="Videos" action={
+            <button data-testid="add-video" onClick={add} className="btn-gold px-5 py-3 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                <Plus size={14} /> Add video
+            </button>
+        }>
+            <div className="grid md:grid-cols-2 gap-4">
+                {items.map((v) => (
+                    <div key={v.id} className="glass p-4">
+                        <div className="aspect-video bg-black border border-white/10 mb-3 overflow-hidden">
+                            {(() => {
+                                const m = (v.youtube_url || "").match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
+                                const id = m ? m[1] : "";
+                                return id ? (
+                                    <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" className="w-full h-full object-cover" />
+                                ) : <div className="text-white/40 text-xs p-4">Invalid URL</div>;
+                            })()}
+                        </div>
+                        <TextField label="YouTube URL or embed link" value={v.youtube_url} onChange={(val) => update(v, { youtube_url: val })} />
+                        <TextField label="Title (optional)" value={v.title} onChange={(val) => update(v, { title: val })} />
+                        <TextField label="Order" type="number" value={v.order} onChange={(val) => update(v, { order: parseInt(val) || 0 })} />
+                        <button onClick={() => remove(v.id)} className="w-full border border-red-500/30 text-red-400 py-2 text-xs uppercase tracking-widest hover:bg-red-500/10 inline-flex items-center justify-center gap-2">
+                            <Trash2 size={12} /> Delete
+                        </button>
+                    </div>
+                ))}
+                {items.length === 0 && <div className="col-span-full text-center text-white/40 py-12">No videos yet — click "Add video" to insert a YouTube link.</div>}
+            </div>
+        </Section>
+    );
+}
+
+const BLOCK_TYPES = [
+    { key: "heading", label: "Heading" },
+    { key: "paragraph", label: "Paragraph" },
+    { key: "columns", label: "Two columns" },
+    { key: "table", label: "Table" },
+    { key: "image", label: "Image" },
+];
+
+function makeBlock(type) {
+    return {
+        id: crypto.randomUUID(),
+        type,
+        heading: { nl: "", en: "", fr: "" },
+        text: { nl: "", en: "", fr: "" },
+        text_right: { nl: "", en: "", fr: "" },
+        image_url: "",
+        table_rows: { nl: "", en: "", fr: "" },
+    };
+}
+
+function PagesTab() {
+    const [items, setItems] = useState([]);
+    const [editing, setEditing] = useState(null);
+    const refresh = () => api.get("/pages").then((r) => setItems(r.data));
+    useEffect(() => { refresh(); }, []);
+
+    const add = async () => {
+        const slug = prompt("URL slug (e.g. 'about-us'):");
+        if (!slug) return;
+        try {
+            const res = await api.post("/pages", {
+                slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+                title: { nl: "Nieuwe pagina", en: "New page", fr: "Nouvelle page" },
+                show_in_nav: true, order: items.length + 1,
+                seo_description: { nl: "", en: "", fr: "" },
+                blocks: [],
+            });
+            refresh();
+            setEditing(res.data);
+        } catch (e) {
+            toast.error(e.response?.data?.detail || "Failed");
+        }
+    };
+    const remove = async (id) => { if (!confirm("Delete page?")) return; await api.delete(`/pages/${id}`); refresh(); setEditing(null); };
+
+    if (editing) return <PageEditor page={editing} onClose={() => { setEditing(null); refresh(); }} onDelete={() => remove(editing.id)} />;
+
+    return (
+        <Section title="Pages" action={
+            <button data-testid="add-page" onClick={add} className="btn-gold px-5 py-3 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                <Plus size={14} /> New page
+            </button>
+        }>
+            <div className="space-y-3">
+                {items.length === 0 && <div className="text-center text-white/40 py-12">No pages yet. Click "New page" to create your first custom page (it will appear in the menu and be accessible at /p/your-slug).</div>}
+                {items.map((p) => (
+                    <div key={p.id} className="glass p-5 flex items-center justify-between gap-4 flex-wrap">
+                        <div className="flex-1 min-w-[200px]">
+                            <div className="font-display text-xl">{p.title?.nl || p.title?.en}</div>
+                            <div className="text-xs text-white/50 mt-1">/p/{p.slug} · {p.blocks?.length || 0} blocks · {p.show_in_nav ? "in menu" : "hidden"}</div>
+                        </div>
+                        <div className="flex gap-2">
+                            <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" className="border border-white/10 px-3 py-2 text-xs uppercase tracking-widest hover:border-gold hover:text-gold inline-flex items-center gap-1"><Eye size={12}/> View</a>
+                            <button onClick={() => setEditing(p)} className="btn-outline-gold px-3 py-2 text-xs uppercase tracking-widest">Edit</button>
+                            <button onClick={() => remove(p.id)} className="border border-red-500/30 text-red-400 px-3 py-2 text-xs uppercase tracking-widest hover:bg-red-500/10"><Trash2 size={12}/></button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </Section>
+    );
+}
+
+function PageEditor({ page, onClose, onDelete }) {
+    const [data, setData] = useState(page);
+    const [saving, setSaving] = useState(false);
+    const set = (k, v) => setData({ ...data, [k]: v });
+    const updateBlock = (idx, patch) => {
+        const blocks = [...data.blocks];
+        blocks[idx] = { ...blocks[idx], ...patch };
+        set("blocks", blocks);
+    };
+    const addBlock = (type) => set("blocks", [...(data.blocks || []), makeBlock(type)]);
+    const removeBlock = (idx) => set("blocks", data.blocks.filter((_, i) => i !== idx));
+    const moveBlock = (idx, dir) => {
+        const blocks = [...data.blocks];
+        const newIdx = idx + dir;
+        if (newIdx < 0 || newIdx >= blocks.length) return;
+        [blocks[idx], blocks[newIdx]] = [blocks[newIdx], blocks[idx]];
+        set("blocks", blocks);
+    };
+    const save = async () => {
+        setSaving(true);
+        try {
+            await api.put(`/pages/${data.id}`, {
+                slug: data.slug, title: data.title, show_in_nav: data.show_in_nav,
+                order: data.order, seo_description: data.seo_description, blocks: data.blocks,
+            });
+            toast.success("Page saved");
+            onClose();
+        } catch { toast.error("Save failed"); }
+        setSaving(false);
+    };
+
+    return (
+        <div data-testid="page-editor">
+            <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+                <button onClick={onClose} className="text-white/60 hover:text-white text-sm uppercase tracking-widest">← Back to pages</button>
+                <div className="flex gap-2">
+                    <button onClick={onDelete} className="border border-red-500/30 text-red-400 px-4 py-2 text-xs uppercase tracking-widest hover:bg-red-500/10 inline-flex items-center gap-2"><Trash2 size={14}/> Delete page</button>
+                    <button onClick={save} disabled={saving} className="btn-gold px-6 py-2 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                        {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />} Save
+                    </button>
+                </div>
+            </div>
+
+            <div className="glass p-6 mb-6">
+                <h3 className="font-display text-xl text-gold mb-4">Page settings</h3>
+                <div className="grid md:grid-cols-3 gap-4">
+                    <TextField label="URL slug" value={data.slug} onChange={(v) => set("slug", v.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} />
+                    <TextField label="Order" type="number" value={data.order} onChange={(v) => set("order", parseInt(v) || 0)} />
+                    <div>
+                        <label className="block text-xs uppercase tracking-widest text-white/60 mb-2">Show in menu</label>
+                        <button type="button" onClick={() => set("show_in_nav", !data.show_in_nav)} className={`px-4 py-2 text-xs uppercase tracking-widest border ${data.show_in_nav ? "border-gold bg-gold/10 text-gold" : "border-white/10 text-white/50"}`}>
+                            {data.show_in_nav ? "Visible" : "Hidden"}
+                        </button>
+                    </div>
+                </div>
+                <I18nField label="Page title" value={data.title} onChange={(v) => set("title", v)} />
+                <I18nField label="SEO description (max ~160 chars)" value={data.seo_description} onChange={(v) => set("seo_description", v)} textarea />
+            </div>
+
+            <div className="glass p-6">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-display text-xl text-gold">Blocks</h3>
+                    <div className="flex gap-2 flex-wrap">
+                        {BLOCK_TYPES.map((bt) => (
+                            <button key={bt.key} onClick={() => addBlock(bt.key)} className="btn-outline-gold px-3 py-2 text-xs uppercase tracking-widest inline-flex items-center gap-1">
+                                <Plus size={12}/> {bt.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                {(!data.blocks || data.blocks.length === 0) && <div className="text-center text-white/40 py-8">No blocks yet. Add one with the buttons above.</div>}
+                <div className="space-y-4">
+                    {data.blocks?.map((b, i) => (
+                        <div key={b.id} className="border border-white/10 p-4">
+                            <div className="flex items-center justify-between mb-3">
+                                <div className="text-xs uppercase tracking-widest text-gold">{i + 1}. {BLOCK_TYPES.find((t) => t.key === b.type)?.label || b.type}</div>
+                                <div className="flex gap-1">
+                                    <button onClick={() => moveBlock(i, -1)} className="p-1.5 border border-white/10 hover:border-gold"><ArrowUp size={12}/></button>
+                                    <button onClick={() => moveBlock(i, 1)} className="p-1.5 border border-white/10 hover:border-gold"><ArrowDown size={12}/></button>
+                                    <button onClick={() => removeBlock(i)} className="p-1.5 border border-red-500/30 text-red-400 hover:bg-red-500/10"><Trash2 size={12}/></button>
+                                </div>
+                            </div>
+                            {b.type === "heading" && <I18nField label="Heading" value={b.heading} onChange={(v) => updateBlock(i, { heading: v })} />}
+                            {b.type === "paragraph" && <I18nField label="Text" value={b.text} onChange={(v) => updateBlock(i, { text: v })} textarea />}
+                            {b.type === "columns" && <>
+                                <I18nField label="Left column text" value={b.text} onChange={(v) => updateBlock(i, { text: v })} textarea />
+                                <I18nField label="Right column text" value={b.text_right} onChange={(v) => updateBlock(i, { text_right: v })} textarea />
+                            </>}
+                            {b.type === "image" && <ImageField label="Image" url={b.image_url} onChange={(v) => updateBlock(i, { image_url: v })} />}
+                            {b.type === "table" && <>
+                                <p className="text-xs text-white/50 mb-2">First row = headers. Separate cells with <code className="text-gold">|</code>, rows with new lines.</p>
+                                <I18nField label="Table content" value={b.table_rows} onChange={(v) => updateBlock(i, { table_rows: v })} textarea />
+                            </>}
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function AccountTab() {
+    const [me, setMe] = useState(null);
+    const [form, setForm] = useState({ current_password: "", new_username: "", new_password: "" });
+    const [saving, setSaving] = useState(false);
+    useEffect(() => { api.get("/auth/me").then((r) => setMe(r.data)); }, []);
+
+    const submit = async (e) => {
+        e.preventDefault();
+        if (!form.current_password) { toast.error("Enter current password"); return; }
+        setSaving(true);
+        try {
+            const res = await api.post("/auth/change-credentials", form);
+            if (res.data.token) localStorage.setItem("dws_token", res.data.token);
+            toast.success("Credentials updated");
+            setForm({ current_password: "", new_username: "", new_password: "" });
+            api.get("/auth/me").then((r) => setMe(r.data));
+        } catch (err) {
+            toast.error(err.response?.data?.detail || "Update failed");
+        }
+        setSaving(false);
+    };
+
+    return (
+        <Section title="Account">
+            <form onSubmit={submit} className="glass p-6 max-w-xl">
+                <div className="text-xs uppercase tracking-widest text-white/60 mb-1">Logged in as</div>
+                <div className="font-display text-2xl text-gold mb-6">{me?.username || "..."}</div>
+                <TextField label="Current password" type="password" value={form.current_password} onChange={(v) => setForm({ ...form, current_password: v })} />
+                <TextField label="New username (optional)" value={form.new_username} onChange={(v) => setForm({ ...form, new_username: v })} />
+                <TextField label="New password (optional)" type="password" value={form.new_password} onChange={(v) => setForm({ ...form, new_password: v })} />
+                <button data-testid="account-save" type="submit" disabled={saving} className="btn-gold px-6 py-3 mt-2 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                    {saving ? <Loader2 className="animate-spin" size={14}/> : <Save size={14}/>} Save changes
+                </button>
+                <p className="text-xs text-white/40 mt-4">Tip: leave a field empty to keep its current value.</p>
+            </form>
+        </Section>
+    );
+}
+

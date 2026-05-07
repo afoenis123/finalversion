@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
 import api from "../lib/api";
 import { useLang } from "../lib/i18n";
+import { useSEO } from "../lib/seo";
 
 export default function Gallery() {
-    const { t } = useLang();
+    const { t, i18nVal } = useLang();
     const [items, setItems] = useState([]);
+
+    useSEO({ title: i18nVal({ nl: "Realisaties · Onze Wrap Projecten · Diwans", en: "Portfolio · Our Wrap Projects · Diwans", fr: "Réalisations · Nos Projets Wrap · Diwans" }), description: i18nVal({ nl: "Bekijk een selectie van onze car wrapping realisaties — sportwagens, dailies en business voertuigen.", en: "Browse a selection of our car wrapping projects.", fr: "Une sélection de nos réalisations de wrap." }) });
 
     useEffect(() => {
         api.get("/gallery").then((r) => setItems(r.data));

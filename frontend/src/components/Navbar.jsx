@@ -5,15 +5,17 @@ import { useLang, LANGS } from "../lib/i18n";
 import api from "../lib/api";
 
 export default function Navbar() {
-    const { t, lang, setLang } = useLang();
+    const { t, lang, setLang, i18nVal } = useLang();
     const [scrolled, setScrolled] = useState(false);
     const [open, setOpen] = useState(false);
     const [logoUrl, setLogoUrl] = useState("");
+    const [pages, setPages] = useState([]);
 
     useEffect(() => {
         const onScroll = () => setScrolled(window.scrollY > 30);
         window.addEventListener("scroll", onScroll);
         api.get("/content").then((r) => setLogoUrl(r.data.logo_url || "")).catch(() => {});
+        api.get("/pages").then((r) => setPages(r.data.filter((p) => p.show_in_nav))).catch(() => {});
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
 
@@ -22,6 +24,7 @@ export default function Navbar() {
         { to: "/services", label: t("nav.services"), tid: "nav-services" },
         { to: "/pricing", label: t("nav.pricing"), tid: "nav-pricing" },
         { to: "/gallery", label: t("nav.gallery"), tid: "nav-gallery" },
+        ...pages.map((p) => ({ to: `/p/${p.slug}`, label: i18nVal(p.title), tid: `nav-page-${p.slug}` })),
         { to: "/contact", label: t("nav.contact"), tid: "nav-contact" },
     ];
 

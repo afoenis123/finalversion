@@ -151,6 +151,11 @@ body {
     animation: marquee 40s linear infinite;
 }
 
+/* Hide platform badge */
+#emergent-badge {
+    display: none !important;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
     width: 10px;

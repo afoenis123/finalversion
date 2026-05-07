@@ -2,11 +2,14 @@ import React, { useEffect, useState } from "react";
 import { MapPin, Mail, Phone, MessageCircle } from "lucide-react";
 import api from "../lib/api";
 import { useLang } from "../lib/i18n";
+import { useSEO } from "../lib/seo";
 import ContactForm from "../components/ContactForm";
 
 export default function Contact() {
-    const { t, lang } = useLang();
+    const { t, lang, i18nVal } = useLang();
     const [content, setContent] = useState(null);
+
+    useSEO({ title: i18nVal({ nl: "Contact · Diwans Wrapping Studio Kuurne", en: "Contact · Diwans Wrapping Studio", fr: "Contact · Diwans Wrapping Studio" }), description: i18nVal({ nl: "Vraag jouw vrijblijvende offerte aan. Brugsesteenweg 387, 8520 Kuurne · +32 484 65 49 20.", en: "Request your free quote. Brugsesteenweg 387, 8520 Kuurne · +32 484 65 49 20.", fr: "Demandez votre devis gratuit." }) });
 
     useEffect(() => {
         api.get("/content").then((r) => setContent(r.data));
@@ -33,9 +36,11 @@ export default function Contact() {
 
                     <div className="border border-white/10 mt-8">
                         <iframe
-                            title="Diwans Wrapping Studio"
-                            src="https://www.openstreetmap.org/export/embed.html?bbox=3.292%2C50.870%2C3.305%2C50.880&layer=mapnik&marker=50.875%2C3.298"
+                            title="Diwans Wrapping Studio Kuurne"
+                            src="https://www.google.com/maps?q=Brugsesteenweg+387,+8520+Kuurne,+Belgium&output=embed"
                             className="w-full h-72"
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
                         />
                     </div>
                 </div>

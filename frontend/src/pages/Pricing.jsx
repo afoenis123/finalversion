@@ -3,10 +3,13 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import api from "../lib/api";
 import { useLang } from "../lib/i18n";
+import { useSEO } from "../lib/seo";
 
 export default function Pricing() {
     const { t, i18nVal } = useLang();
     const [pricing, setPricing] = useState(null);
+
+    useSEO({ title: i18nVal({ nl: "Tarieven Car Wrapping · Diwans Kuurne", en: "Pricing Car Wrapping · Diwans Kuurne", fr: "Tarifs Wrap Auto · Diwans" }), description: i18nVal({ nl: "Indicatieve prijzen voor full vehicle wraps op kleine, middelgrote en grote wagens. Basic, premium en specialty afwerkingen.", en: "Indicative pricing for full vehicle wraps on small, medium and large cars.", fr: "Prix indicatifs pour wrap intégral selon la taille du véhicule." }) });
 
     useEffect(() => {
         api.get("/pricing").then((r) => setPricing(r.data));

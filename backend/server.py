@@ -187,6 +187,54 @@ class GalleryUpsert(BaseModel):
     order: int = 0
 
 
+class VideoItem(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    youtube_url: str
+    title: str = ""
+    order: int = 0
+
+
+class VideoUpsert(BaseModel):
+    youtube_url: str
+    title: str = ""
+    order: int = 0
+
+
+class Block(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    type: str = "paragraph"  # heading | paragraph | columns | table | image
+    heading: I18n = I18n()
+    text: I18n = I18n()
+    text_right: I18n = I18n()
+    image_url: str = ""
+    table_rows: I18n = I18n()  # rows separated by newlines, cells by |
+
+
+class PageModel(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    slug: str
+    title: I18n
+    show_in_nav: bool = True
+    order: int = 0
+    seo_description: I18n = I18n()
+    blocks: List[Block] = []
+
+
+class PageUpsert(BaseModel):
+    slug: str
+    title: I18n
+    show_in_nav: bool = True
+    order: int = 0
+    seo_description: I18n = I18n()
+    blocks: List[Block] = []
+
+
+class ChangeCredentialsIn(BaseModel):
+    current_password: str
+    new_username: Optional[str] = None
+    new_password: Optional[str] = None
+
+
 class ContactIn(BaseModel):
     name: str
     email: EmailStr
@@ -229,6 +277,24 @@ async def logout(response: Response, _admin: dict = Depends(get_current_admin)):
 @api.get("/auth/me")
 async def me(admin: dict = Depends(get_current_admin)):
     return admin
+
+
+@api.post("/auth/change-credentials")
+async def change_credentials(payload: ChangeCredentialsIn, admin: dict = Depends(get_current_admin)):
+    user = await db.users.find_one({"username": admin["username"]})
+    if not user or not verify_pw(payload.current_password, user["password_hash"]):
+        raise HTTPException(401, "Current password incorrect")
+    update = {}
+    if payload.new_username and payload.new_username.strip() and payload.new_username != admin["username"]:
+        update["username"] = payload.new_username.strip()
+    if payload.new_password and payload.new_password.strip():
+        update["password_hash"] = hash_pw(payload.new_password)
+    if not update:
+        return {"ok": True, "username": admin["username"]}
+    await db.users.update_one({"username": admin["username"]}, {"$set": update})
+    new_username = update.get("username", admin["username"])
+    token = make_token(new_username)
+    return {"ok": True, "username": new_username, "token": token}
 
 
 # --------------------------------------------------------------------------- #
@@ -343,6 +409,76 @@ async def update_gallery(gid: str, payload: GalleryUpsert, _admin: dict = Depend
 @api.delete("/gallery/{gid}")
 async def delete_gallery(gid: str, _admin: dict = Depends(get_current_admin)):
     await db.gallery.delete_one({"id": gid})
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Pages (custom CMS pages)
+# --------------------------------------------------------------------------- #
+@api.get("/pages")
+async def list_pages():
+    cursor = db.pages.find({}, {"_id": 0}).sort("order", 1)
+    return await cursor.to_list(200)
+
+
+@api.get("/pages/{slug}")
+async def get_page(slug: str):
+    doc = await db.pages.find_one({"slug": slug}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Page not found")
+    return doc
+
+
+@api.post("/pages")
+async def create_page(payload: PageUpsert, _admin: dict = Depends(get_current_admin)):
+    if await db.pages.find_one({"slug": payload.slug}):
+        raise HTTPException(400, "Slug already exists")
+    item = PageModel(**payload.model_dump())
+    await db.pages.insert_one(item.model_dump())
+    return item.model_dump()
+
+
+@api.put("/pages/{pid}")
+async def update_page(pid: str, payload: PageUpsert, _admin: dict = Depends(get_current_admin)):
+    res = await db.pages.update_one({"id": pid}, {"$set": payload.model_dump()})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    return await db.pages.find_one({"id": pid}, {"_id": 0})
+
+
+@api.delete("/pages/{pid}")
+async def delete_page(pid: str, _admin: dict = Depends(get_current_admin)):
+    await db.pages.delete_one({"id": pid})
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Videos
+# --------------------------------------------------------------------------- #
+@api.get("/videos")
+async def list_videos():
+    cursor = db.videos.find({}, {"_id": 0}).sort("order", 1)
+    return await cursor.to_list(100)
+
+
+@api.post("/videos")
+async def add_video(payload: VideoUpsert, _admin: dict = Depends(get_current_admin)):
+    item = VideoItem(**payload.model_dump())
+    await db.videos.insert_one(item.model_dump())
+    return item.model_dump()
+
+
+@api.put("/videos/{vid}")
+async def update_video(vid: str, payload: VideoUpsert, _admin: dict = Depends(get_current_admin)):
+    res = await db.videos.update_one({"id": vid}, {"$set": payload.model_dump()})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    return await db.videos.find_one({"id": vid}, {"_id": 0})
+
+
+@api.delete("/videos/{vid}")
+async def delete_video(vid: str, _admin: dict = Depends(get_current_admin)):
+    await db.videos.delete_one({"id": vid})
     return {"ok": True}
 
 
@@ -545,6 +681,17 @@ async def on_startup():
             item = GalleryItem(image_url=url, caption="", order=idx)
             await db.gallery.insert_one(item.model_dump())
         logger.info("Seeded default gallery")
+
+
+    # Seed videos
+    if await db.videos.count_documents({}) == 0:
+        defaults = [
+            {"youtube_url": "https://www.youtube.com/watch?v=zIdgmAjaKbU", "title": "Showcase 1", "order": 1},
+            {"youtube_url": "https://www.youtube.com/watch?v=eLcqhEO4vyU", "title": "Showcase 2", "order": 2},
+        ]
+        for v in defaults:
+            await db.videos.insert_one(VideoItem(**v).model_dump())
+        logger.info("Seeded default videos")
 
 
 @app.on_event("shutdown")
