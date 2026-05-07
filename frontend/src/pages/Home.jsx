@@ -365,7 +365,7 @@ export default function Home() {
                     <div className="lg:col-span-5">
                         <div className="text-gold uppercase text-xs tracking-[0.4em] mb-3">// social</div>
                         <h2 className="font-display text-5xl md:text-7xl leading-none mb-6">
-                            <span className="block">VOLG ONS OP</span>
+                            <span className="block">{i18nVal({ nl: "VOLG ONS OP", en: "FOLLOW US ON", fr: "SUIVEZ-NOUS SUR" })}</span>
                             <span className="block bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] bg-clip-text text-transparent">INSTAGRAM</span>
                         </h2>
                         <p className="text-white/70 mb-8 leading-relaxed max-w-md">
