@@ -86,7 +86,7 @@ export default function Home() {
     const [gallery, setGallery] = useState([]);
     const [videos, setVideos] = useState([]);
     const [activeVideo, setActiveVideo] = useState(0);
-    const [openFaq, setOpenFaq] = useState(0);
+    const [openFaq, setOpenFaq] = useState(-1);
 
     useSEO({
         title: i18nVal({ nl: "Diwans Wrapping Studio · Premium Car Wrapping in Kuurne", en: "Diwans Wrapping Studio · Premium Car Wrapping in Kuurne, Belgium", fr: "Diwans Wrapping Studio · Wrap Auto Premium à Kuurne" }),

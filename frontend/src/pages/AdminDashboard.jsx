@@ -449,10 +449,13 @@ function VideosTab() {
     useEffect(() => { refresh(); }, []);
 
     const add = async () => {
-        const url = prompt("YouTube URL or embed link:");
-        if (!url) return;
-        await api.post("/videos", { youtube_url: url, title: "", order: items.length + 1 });
+        await api.post("/videos", {
+            youtube_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            title: "New video",
+            order: items.length + 1,
+        });
         refresh();
+        toast.success("Video added — paste your YouTube URL into the field");
     };
     const update = async (v, patch) => {
         await api.put(`/videos/${v.id}`, { ...v, ...patch });
@@ -501,8 +504,9 @@ const BLOCK_TYPES = [
 ];
 
 function makeBlock(type) {
+    const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `b-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     return {
-        id: crypto.randomUUID(),
+        id,
         type,
         heading: { nl: "", en: "", fr: "" },
         text: { nl: "", en: "", fr: "" },
@@ -519,11 +523,10 @@ function PagesTab() {
     useEffect(() => { refresh(); }, []);
 
     const add = async () => {
-        const slug = prompt("URL slug (e.g. 'about-us'):");
-        if (!slug) return;
+        const slug = `page-${Date.now()}`;
         try {
             const res = await api.post("/pages", {
-                slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+                slug,
                 title: { nl: "Nieuwe pagina", en: "New page", fr: "Nouvelle page" },
                 show_in_nav: true, order: items.length + 1,
                 seo_description: { nl: "", en: "", fr: "" },
@@ -599,10 +602,10 @@ function PageEditor({ page, onClose, onDelete }) {
     return (
         <div data-testid="page-editor">
             <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-                <button onClick={onClose} className="text-white/60 hover:text-white text-sm uppercase tracking-widest">← Back to pages</button>
+                <button data-testid="page-back" onClick={onClose} className="text-white/60 hover:text-white text-sm uppercase tracking-widest">← Back to pages</button>
                 <div className="flex gap-2">
                     <button onClick={onDelete} className="border border-red-500/30 text-red-400 px-4 py-2 text-xs uppercase tracking-widest hover:bg-red-500/10 inline-flex items-center gap-2"><Trash2 size={14}/> Delete page</button>
-                    <button onClick={save} disabled={saving} className="btn-gold px-6 py-2 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                    <button data-testid="page-save" onClick={save} disabled={saving} className="btn-gold px-6 py-2 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
                         {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />} Save
                     </button>
                 </div>
@@ -629,7 +632,7 @@ function PageEditor({ page, onClose, onDelete }) {
                     <h3 className="font-display text-xl text-gold">Blocks</h3>
                     <div className="flex gap-2 flex-wrap">
                         {BLOCK_TYPES.map((bt) => (
-                            <button key={bt.key} onClick={() => addBlock(bt.key)} className="btn-outline-gold px-3 py-2 text-xs uppercase tracking-widest inline-flex items-center gap-1">
+                            <button key={bt.key} data-testid={`add-block-${bt.key}`} onClick={() => addBlock(bt.key)} className="btn-outline-gold px-3 py-2 text-xs uppercase tracking-widest inline-flex items-center gap-1">
                                 <Plus size={12}/> {bt.label}
                             </button>
                         ))}
