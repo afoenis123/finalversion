@@ -38,7 +38,8 @@ Klant wil een professionele, stoere car-wrapping website met:
 ### Tested
 - iteration_1.json — backend 16/16 + frontend 100%
 - iteration_2.json — 30/30 backend, frontend identified 2 HIGH issues (badge re-injection, Pages prompt UX)
-- iteration_3.json — both HIGH issues resolved, 100% green
+- iteration_4.json — Instagram grid + larger logo, 100% green
+- iteration_5.json — 3-card Socials hub (IG/FB/TikTok), scroll progress, floating WhatsApp, animated counters, deployment artifacts — 100% green, deployment_agent PASS
 
 ## Personas
 - **Eigenaar (admin)**: beheert content, prijzen, gallery, leest contactberichten
