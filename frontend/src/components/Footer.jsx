@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Mail, Phone, MessageCircle, Instagram } from "lucide-react";
+import { MapPin, Mail, Phone, MessageCircle, Instagram, Facebook } from "lucide-react";
 import { useLang } from "../lib/i18n";
 import api from "../lib/api";
 
@@ -43,6 +43,14 @@ export default function Footer() {
                             <a href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer" className="hover:text-gold">WhatsApp</a></li>
                         <li className="flex gap-3"><Instagram size={16} className="text-gold mt-0.5" />
                             <a href="https://www.instagram.com/diwanswrappingstudio/" target="_blank" rel="noreferrer" className="hover:text-gold">@diwanswrappingstudio</a></li>
+                        <li className="flex gap-3"><Facebook size={16} className="text-gold mt-0.5" />
+                            <a href="https://www.facebook.com/diwanswrappingstudio/" target="_blank" rel="noreferrer" className="hover:text-gold">Facebook</a></li>
+                        <li className="flex gap-3">
+                            <span className="text-gold mt-0.5 inline-block w-4 h-4">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5.8 20.1a6.34 6.34 0 0 0 10.86-4.43V8.69a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.84-.12Z"/></svg>
+                            </span>
+                            <a href="https://www.tiktok.com/@diwancreations" target="_blank" rel="noreferrer" className="hover:text-gold">@diwancreations</a>
+                        </li>
                     </ul>
                 </div>
 

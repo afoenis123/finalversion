@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowRight, Award, Sparkles, Wrench, ShieldCheck, PlayC
 import api from "../lib/api";
 import { useLang } from "../lib/i18n";
 import { useSEO } from "../lib/seo";
+import useCountUp from "../lib/useCountUp";
 import ContactForm from "../components/ContactForm";
 
 const T_PROCESS = {
@@ -152,15 +153,11 @@ export default function Home() {
 
                 {/* side stat */}
                 <div className="hidden lg:flex absolute right-10 bottom-12 z-10 items-end gap-6">
-                    <div className="text-right">
-                        <div className="font-display text-5xl text-gold leading-none">100%</div>
-                        <div className="text-xs uppercase tracking-widest text-white/50 mt-2">premium materials</div>
-                    </div>
+                    <CountStat to={5} suffix="+" label={i18nVal({ nl: "jaar ervaring", en: "years experience", fr: "ans d'expérience" })} />
                     <div className="h-20 w-px bg-gold/40" />
-                    <div className="text-right">
-                        <div className="font-display text-5xl leading-none">5★</div>
-                        <div className="text-xs uppercase tracking-widest text-white/50 mt-2">customer rated</div>
-                    </div>
+                    <CountStat to={200} suffix="+" label={i18nVal({ nl: "projecten", en: "projects", fr: "projets" })} />
+                    <div className="h-20 w-px bg-gold/40" />
+                    <CountStat to={4.9} decimals={1} suffix="★" label={i18nVal({ nl: "klant-rating", en: "customer rating", fr: "note client" })} />
                 </div>
             </section>
 
@@ -359,69 +356,52 @@ export default function Home() {
                 </section>
             )}
 
-            {/* Instagram */}
-            <section className="py-24 md:py-32 px-6 md:px-12 max-w-7xl mx-auto" data-testid="home-instagram">
-                <div className="grid lg:grid-cols-12 gap-10 items-center mb-12">
-                    <div className="lg:col-span-5">
-                        <div className="text-gold uppercase text-xs tracking-[0.4em] mb-3">// social</div>
-                        <h2 className="font-display text-5xl md:text-7xl leading-none mb-6">
-                            <span className="block">{i18nVal({ nl: "VOLG ONS OP", en: "FOLLOW US ON", fr: "SUIVEZ-NOUS SUR" })}</span>
-                            <span className="block bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] bg-clip-text text-transparent">INSTAGRAM</span>
-                        </h2>
-                        <p className="text-white/70 mb-8 leading-relaxed max-w-md">
-                            {i18nVal({
-                                nl: "Volg @diwanswrappingstudio voor onze nieuwste projecten, time-lapses en achter-de-schermen — als eerste op de hoogte van wat we bouwen.",
-                                en: "Follow @diwanswrappingstudio for our latest projects, time-lapses and behind-the-scenes — be the first to see what we're building.",
-                                fr: "Suivez @diwanswrappingstudio pour nos derniers projets, time-lapses et coulisses — soyez les premiers informés.",
-                            })}
-                        </p>
-                        <a
-                            href="https://www.instagram.com/diwanswrappingstudio/"
-                            target="_blank"
-                            rel="noreferrer"
-                            data-testid="ig-cta"
-                            className="inline-flex items-center gap-3 px-7 py-4 font-semibold uppercase tracking-widest text-sm text-white relative overflow-hidden group rounded-none"
-                            style={{ background: "linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%)" }}
-                        >
-                            <Instagram size={20} />
-                            <span>@diwanswrappingstudio</span>
-                            <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-                        </a>
-                        <div className="mt-6 grid grid-cols-3 gap-px max-w-xs bg-white/10">
-                            <div className="bg-ink p-4 text-center">
-                                <div className="font-display text-2xl text-gold">100%</div>
-                                <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">organic</div>
-                            </div>
-                            <div className="bg-ink p-4 text-center">
-                                <div className="font-display text-2xl text-gold">DAILY</div>
-                                <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">updates</div>
-                            </div>
-                            <div className="bg-ink p-4 text-center">
-                                <div className="font-display text-2xl text-gold">DM</div>
-                                <div className="text-[10px] uppercase tracking-widest text-white/50 mt-1">us anytime</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="lg:col-span-7">
-                        <div className="grid grid-cols-3 gap-2">
-                            {gallery.slice(0, 9).map((g, i) => (
-                                <a
-                                    key={g.id || i}
-                                    href="https://www.instagram.com/diwanswrappingstudio/"
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    data-testid={`ig-tile-${i}`}
-                                    className="relative aspect-square overflow-hidden group block"
-                                >
-                                    <img src={g.image_url} alt={`Diwans Wrapping Studio Instagram tile ${i + 1}`} className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: "linear-gradient(135deg, rgba(245,133,41,0.85) 0%, rgba(221,42,123,0.85) 50%, rgba(129,52,175,0.85) 100%)" }} />
-                                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                        <Instagram size={36} className="text-white drop-shadow-lg" strokeWidth={1.5} />
-                                    </div>
-                                </a>
-                            ))}
-                        </div>
-                    </div>
+            {/* Socials */}
+            <section className="py-24 md:py-32 px-6 md:px-12 max-w-7xl mx-auto" data-testid="home-socials">
+                <div className="text-center mb-14">
+                    <div className="text-gold uppercase text-xs tracking-[0.4em] mb-3">// connect</div>
+                    <h2 className="font-display text-5xl md:text-7xl leading-none">
+                        {i18nVal({ nl: "VOLG ONS", en: "FOLLOW US", fr: "SUIVEZ-NOUS" })}
+                    </h2>
+                    <p className="text-white/60 mt-5 max-w-xl mx-auto">
+                        {i18nVal({
+                            nl: "Onze projecten live, achter de schermen en de laatste releases — kies jouw favoriete platform.",
+                            en: "Our projects live, behind the scenes and the latest releases — pick your favourite platform.",
+                            fr: "Nos projets en direct, les coulisses et les dernières sorties — choisissez votre plateforme préférée.",
+                        })}
+                    </p>
+                </div>
+                <div className="grid md:grid-cols-3 gap-5">
+                    <SocialCard
+                        href="https://www.instagram.com/diwanswrappingstudio/"
+                        handle="@diwanswrappingstudio"
+                        platform="Instagram"
+                        tagline={i18nVal({ nl: "Projecten, time-lapses & stories", en: "Projects, time-lapses & stories", fr: "Projets, time-lapses et stories" })}
+                        gradient="linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%)"
+                        cta={i18nVal({ nl: "Volgen", en: "Follow", fr: "Suivre" })}
+                        testid="social-instagram"
+                        icon={<Instagram size={36} strokeWidth={1.6} />}
+                    />
+                    <SocialCard
+                        href="https://www.facebook.com/diwanswrappingstudio/"
+                        handle="@diwanswrappingstudio"
+                        platform="Facebook"
+                        tagline={i18nVal({ nl: "Reviews, events & community", en: "Reviews, events & community", fr: "Avis, événements & communauté" })}
+                        gradient="linear-gradient(135deg, #0866FF 0%, #1877F2 100%)"
+                        cta={i18nVal({ nl: "Pagina liken", en: "Like page", fr: "Aimer la page" })}
+                        testid="social-facebook"
+                        icon={<FacebookGlyph />}
+                    />
+                    <SocialCard
+                        href="https://www.tiktok.com/@diwancreations"
+                        handle="@diwancreations"
+                        platform="TikTok"
+                        tagline={i18nVal({ nl: "Korte clips & wrap-reveals", en: "Short clips & wrap reveals", fr: "Clips courts & révélations wrap" })}
+                        gradient="linear-gradient(135deg, #25F4EE 0%, #000000 50%, #FE2C55 100%)"
+                        cta={i18nVal({ nl: "Volgen", en: "Follow", fr: "Suivre" })}
+                        testid="social-tiktok"
+                        icon={<TikTokGlyph />}
+                    />
                 </div>
             </section>
 
@@ -515,3 +495,69 @@ function PricingTablePreview({ pricing, i18nVal }) {
         </div>
     );
 }
+
+function SocialCard({ href, handle, platform, tagline, gradient, cta, icon, testid }) {
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            data-testid={testid}
+            className="group relative overflow-hidden block border border-white/10 hover:border-transparent transition-all duration-500"
+        >
+            <div
+                className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                style={{ background: gradient }}
+            />
+            <div className="relative z-10 p-8 md:p-10 flex flex-col gap-5 min-h-[280px]">
+                <div className="flex items-start justify-between">
+                    <div
+                        className="w-16 h-16 flex items-center justify-center text-white"
+                        style={{ background: gradient }}
+                    >
+                        {icon}
+                    </div>
+                    <ArrowRight className="text-white/40 group-hover:text-white group-hover:translate-x-1 transition-all" size={22} />
+                </div>
+                <div className="flex-1">
+                    <div className="font-display text-3xl md:text-4xl tracking-wider mb-1">{platform.toUpperCase()}</div>
+                    <div className="text-sm text-white/80 group-hover:text-white">{handle}</div>
+                    <p className="text-xs uppercase tracking-widest text-white/50 group-hover:text-white/80 mt-4">{tagline}</p>
+                </div>
+                <div className="border-t border-white/10 group-hover:border-white/30 pt-4">
+                    <span className="text-xs uppercase tracking-[0.4em] font-semibold">{cta} →</span>
+                </div>
+            </div>
+        </a>
+    );
+}
+
+function FacebookGlyph() {
+    return (
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true">
+            <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06C2 17.08 5.66 21.24 10.44 22v-7.03H7.9v-2.91h2.54V9.84c0-2.52 1.49-3.91 3.78-3.91 1.1 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.77-1.63 1.57v1.88h2.77l-.44 2.91h-2.33V22C18.34 21.24 22 17.08 22 12.06z" />
+        </svg>
+    );
+}
+
+function TikTokGlyph() {
+    return (
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5.8 20.1a6.34 6.34 0 0 0 10.86-4.43V8.69a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.84-.12Z" />
+        </svg>
+    );
+}
+
+
+function CountStat({ to, label, suffix = "", decimals = 0 }) {
+    const [ref, val] = useCountUp(to, { decimals });
+    return (
+        <div className="text-right" ref={ref}>
+            <div className="font-display text-5xl text-gold leading-none tabular-nums">
+                {decimals > 0 ? val.toFixed(decimals) : Math.round(val)}{suffix}
+            </div>
+            <div className="text-xs uppercase tracking-widest text-white/50 mt-2">{label}</div>
+        </div>
+    );
+}
+

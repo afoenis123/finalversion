@@ -31,10 +31,12 @@ export default function AdminDashboard() {
 
     useEffect(() => {
         if (!localStorage.getItem("dws_token")) { setAuthChecked(true); return; }
+        let cancelled = false;
         api.get("/auth/me")
-            .then(() => setAuthChecked(true))
-            .catch(() => { localStorage.removeItem("dws_token"); setAuthChecked(true); });
-        api.get("/messages/unread-count").then((r) => setUnread(r.data.count)).catch(() => {});
+            .then(() => { if (!cancelled) setAuthChecked(true); })
+            .catch(() => { if (!cancelled) { localStorage.removeItem("dws_token"); setAuthChecked(true); } });
+        api.get("/messages/unread-count").then((r) => { if (!cancelled) setUnread(r.data.count); }).catch(() => {});
+        return () => { cancelled = true; };
     }, [tab]);
 
     const logout = () => {
@@ -489,7 +491,7 @@ function VideosTab() {
                         </button>
                     </div>
                 ))}
-                {items.length === 0 && <div className="col-span-full text-center text-white/40 py-12">No videos yet — click "Add video" to insert a YouTube link.</div>}
+                {items.length === 0 && <div className="col-span-full text-center text-white/40 py-12">No videos yet — click &quot;Add video&quot; to insert a YouTube link.</div>}
             </div>
         </Section>
     );
@@ -549,7 +551,7 @@ function PagesTab() {
             </button>
         }>
             <div className="space-y-3">
-                {items.length === 0 && <div className="text-center text-white/40 py-12">No pages yet. Click "New page" to create your first custom page (it will appear in the menu and be accessible at /p/your-slug).</div>}
+                {items.length === 0 && <div className="text-center text-white/40 py-12">No pages yet. Click &quot;New page&quot; to create your first custom page (it will appear in the menu and be accessible at /p/your-slug).</div>}
                 {items.map((p) => (
                     <div key={p.id} className="glass p-5 flex items-center justify-between gap-4 flex-wrap">
                         <div className="flex-1 min-w-[200px]">

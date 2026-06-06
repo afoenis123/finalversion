@@ -1,0 +1,57 @@
+# nginx config for Diwans Wrapping Studio
+# Place at /etc/nginx/sites-available/diwanswrapping
+# Then: ln -s /etc/nginx/sites-available/diwanswrapping /etc/nginx/sites-enabled/
+# Replace yourdomain.tld with the real domain.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name yourdomain.tld www.yourdomain.tld;
+
+    # Redirect HTTP -> HTTPS (after you obtain a Let's Encrypt cert with certbot)
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name yourdomain.tld www.yourdomain.tld;
+
+    ssl_certificate     /etc/letsencrypt/live/yourdomain.tld/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/yourdomain.tld/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+
+    # Static frontend (production build output)
+    root /var/www/diwans/frontend/build;
+    index index.html;
+
+    # Allow large image uploads from admin panel (data URLs are JSON, but be safe)
+    client_max_body_size 25M;
+
+    # Backend API
+    location /api/ {
+        proxy_pass http://127.0.0.1:8001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # Frontend SPA fallback
+    location / {
+        try_files $uri /index.html;
+    }
+
+    # Cache static assets
+    location ~* \.(?:css|js|jpg|jpeg|png|gif|ico|woff2|svg)$ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # robots.txt and sitemap.xml are part of the build
+    location = /robots.txt   { try_files $uri =404; }
+    location = /sitemap.xml  { try_files $uri =404; }
+}
