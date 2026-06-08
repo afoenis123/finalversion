@@ -3,6 +3,7 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import { LanguageProvider } from "@/lib/i18n";
+import useAnalyticsInjector from "@/lib/analytics";
 import MarketingLayout from "@/components/MarketingLayout";
 import Home from "@/pages/Home";
 import Services from "@/pages/Services";
@@ -17,6 +18,7 @@ function App() {
     return (
         <LanguageProvider>
             <BrowserRouter>
+                <AnalyticsBoot />
                 <Toaster position="top-right" theme="dark" richColors />
                 <Routes>
                     <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
@@ -31,6 +33,11 @@ function App() {
             </BrowserRouter>
         </LanguageProvider>
     );
+}
+
+function AnalyticsBoot() {
+    useAnalyticsInjector();
+    return null;
 }
 
 export default App;

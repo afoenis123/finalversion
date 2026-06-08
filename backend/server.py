@@ -109,6 +109,13 @@ class ContactInfo(BaseModel):
     hours_fr: str = "Lun - Sam: 09:00 - 18:00"
 
 
+class Analytics(BaseModel):
+    ga_measurement_id: str = ""   # e.g. G-XXXXXXXXXX
+    meta_pixel_id: str = ""       # e.g. 1234567890
+    custom_head_html: str = ""    # any extra <script>/<meta>/<link> for <head>
+    custom_body_html: str = ""    # any extra HTML at end of <body>
+
+
 class SiteContent(BaseModel):
     logo_url: str = ""
     hero_image_url: str = ""
@@ -133,6 +140,7 @@ class SiteContent(BaseModel):
         fr="Diwans Wrapping Studio est votre partenaire pour le wrap automobile haut de gamme en Belgique. Avec un souci du détail, des matériaux premium et des années d'expérience, nous transformons chaque véhicule.",
     )
     contact: ContactInfo = ContactInfo()
+    analytics: Analytics = Analytics()
 
 
 class ServiceModel(BaseModel):
@@ -179,6 +187,7 @@ class GalleryItem(BaseModel):
     image_url: str
     caption: str = ""
     order: int = 0
+    created_at: str = Field(default_factory=now_iso)
 
 
 class GalleryUpsert(BaseModel):
@@ -387,8 +396,8 @@ async def update_pricing(payload: PricingMatrix, _admin: dict = Depends(get_curr
 # --------------------------------------------------------------------------- #
 @api.get("/gallery")
 async def list_gallery():
-    cursor = db.gallery.find({}, {"_id": 0}).sort("order", 1)
-    return await cursor.to_list(200)
+    cursor = db.gallery.find({}, {"_id": 0}).sort("created_at", -1)
+    return await cursor.to_list(500)
 
 
 @api.post("/gallery")
@@ -630,22 +639,18 @@ DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1603584173870-7f23fdae1b
 
 @app.on_event("startup")
 async def on_startup():
-    # Seed admin
-    existing = await db.users.find_one({"username": ADMIN_USERNAME})
-    if not existing:
+    # Seed admin ONLY if no admin exists yet. We do NOT override an existing
+    # admin's password — that would silently revert any password the owner has
+    # changed via the admin panel.
+    admin_count = await db.users.count_documents({"role": "admin"})
+    if admin_count == 0:
         await db.users.insert_one({
             "username": ADMIN_USERNAME,
             "password_hash": hash_pw(ADMIN_PASSWORD),
             "role": "admin",
             "created_at": now_iso(),
         })
-        logger.info(f"Seeded admin user: {ADMIN_USERNAME}")
-    elif not verify_pw(ADMIN_PASSWORD, existing["password_hash"]):
-        await db.users.update_one(
-            {"username": ADMIN_USERNAME},
-            {"$set": {"password_hash": hash_pw(ADMIN_PASSWORD)}},
-        )
-        logger.info("Updated admin password")
+        logger.info(f"Seeded initial admin user: {ADMIN_USERNAME}")
 
     # Seed site content
     content_doc = await db.site_content.find_one({"_id": "singleton"})
@@ -681,6 +686,12 @@ async def on_startup():
             item = GalleryItem(image_url=url, caption="", order=idx)
             await db.gallery.insert_one(item.model_dump())
         logger.info("Seeded default gallery")
+
+    # Backfill created_at for legacy gallery items
+    await db.gallery.update_many(
+        {"created_at": {"$exists": False}},
+        [{"$set": {"created_at": now_iso()}}],
+    )
 
 
     # Seed videos

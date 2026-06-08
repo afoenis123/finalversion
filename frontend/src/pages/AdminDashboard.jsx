@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { LogOut, Save, Plus, Trash2, Upload, Eye, Mail, Image as ImgIcon, Settings, Tag, FileText, Loader2, Video, Layout, User, ArrowUp, ArrowDown } from "lucide-react";
 import api from "../lib/api";
+import { fileToOptimizedDataUrl } from "../lib/imageUpload";
 import { toast } from "sonner";
 
 const TABS = [
@@ -15,13 +16,7 @@ const TABS = [
     { key: "account", label: "Account", icon: User },
 ];
 
-const fileToDataUrl = (file) =>
-    new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-    });
+const fileToDataUrl = (file) => fileToOptimizedDataUrl(file);
 
 export default function AdminDashboard() {
     const nav = useNavigate();
@@ -173,6 +168,7 @@ function ContentTab() {
     if (!data) return null;
     const set = (k, v) => setData({ ...data, [k]: v });
     const setContact = (k, v) => setData({ ...data, contact: { ...data.contact, [k]: v } });
+    const setAnalytics = (k, v) => setData({ ...data, analytics: { ...(data.analytics || {}), [k]: v } });
     const save = async () => {
         setSaving(true);
         try { await api.put("/content", data); toast.success("Saved"); } catch { toast.error("Save failed"); }
@@ -208,6 +204,28 @@ function ContentTab() {
                     <TextField label="Hours (EN)" value={data.contact.hours_en} onChange={(v) => setContact("hours_en", v)} />
                     <TextField label="Hours (FR)" value={data.contact.hours_fr} onChange={(v) => setContact("hours_fr", v)} />
                 </div>
+            </div>
+            <div className="glass p-6">
+                <h3 className="font-display text-xl mb-1 text-gold">Analytics &amp; tracking</h3>
+                <p className="text-xs text-white/50 mb-4">Paste your tracking IDs here. Scripts are injected on every page after Save.</p>
+                <div className="grid md:grid-cols-2 gap-4">
+                    <TextField label="Google Analytics Measurement ID (e.g. G-XXXXXXXXXX)" value={data.analytics?.ga_measurement_id || ""} onChange={(v) => setAnalytics("ga_measurement_id", v)} />
+                    <TextField label="Meta Pixel ID" value={data.analytics?.meta_pixel_id || ""} onChange={(v) => setAnalytics("meta_pixel_id", v)} />
+                </div>
+                <label className="block text-xs uppercase tracking-widest text-white/60 mb-2 mt-3">Custom HTML in &lt;head&gt; (search console verification, extra tracking…)</label>
+                <textarea
+                    rows={4}
+                    value={data.analytics?.custom_head_html || ""}
+                    onChange={(e) => setAnalytics("custom_head_html", e.target.value)}
+                    className="w-full bg-white/5 border border-white/10 focus:border-gold focus:outline-none px-3 py-2 text-xs font-mono"
+                />
+                <label className="block text-xs uppercase tracking-widest text-white/60 mb-2 mt-3">Custom HTML before &lt;/body&gt; (chat widgets, etc.)</label>
+                <textarea
+                    rows={4}
+                    value={data.analytics?.custom_body_html || ""}
+                    onChange={(e) => setAnalytics("custom_body_html", e.target.value)}
+                    className="w-full bg-white/5 border border-white/10 focus:border-gold focus:outline-none px-3 py-2 text-xs font-mono"
+                />
             </div>
         </Section>
     );
@@ -331,14 +349,24 @@ function GalleryTab() {
 
     const onUpload = async (e) => {
         const files = Array.from(e.target.files || []);
+        e.target.value = "";
         if (!files.length) return;
         setBusy(true);
+        let ok = 0, fail = 0;
         for (const f of files) {
-            const data = await fileToDataUrl(f);
-            await api.post("/gallery", { image_url: data, caption: "", order: items.length });
+            try {
+                const data = await fileToOptimizedDataUrl(f);
+                await api.post("/gallery", { image_url: data, caption: "", order: 0 });
+                ok += 1;
+            } catch (err) {
+                fail += 1;
+                console.error("Gallery upload failed", f?.name, err);
+            }
         }
         setBusy(false);
         refresh();
+        if (ok > 0) toast.success(`${ok} photo${ok > 1 ? "s" : ""} uploaded`);
+        if (fail > 0) toast.error(`${fail} upload${fail > 1 ? "s" : ""} failed. Try smaller files.`);
     };
     const addUrl = async () => {
         const url = prompt("Image URL:");
@@ -347,37 +375,63 @@ function GalleryTab() {
         refresh();
     };
     const remove = async (id) => { if (!confirm("Delete?")) return; await api.delete(`/gallery/${id}`); refresh(); };
-    const updateCaption = async (item, caption) => { await api.put(`/gallery/${item.id}`, { ...item, caption }); refresh(); };
 
     return (
         <Section title="Gallery" action={
             <div className="flex gap-2">
                 <label className="btn-outline-gold px-4 py-2 cursor-pointer inline-flex items-center gap-2 text-xs uppercase tracking-widest">
-                    {busy ? <Loader2 className="animate-spin" size={14} /> : <Upload size={14} />} Upload
-                    <input data-testid="gallery-upload" type="file" multiple accept="image/*" className="hidden" onChange={onUpload} />
+                    {busy ? <Loader2 className="animate-spin" size={14} /> : <Upload size={14} />} {busy ? "Uploading…" : "Upload"}
+                    <input data-testid="gallery-upload" type="file" multiple accept="image/*" className="hidden" onChange={onUpload} disabled={busy} />
                 </label>
                 <button onClick={addUrl} className="btn-gold px-4 py-2 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
                     <Plus size={14} /> Add URL
                 </button>
             </div>
         }>
+            <p className="text-xs text-white/40 mb-4">{items.length} photo{items.length === 1 ? "" : "s"} · newest first. Large images are automatically resized to 2000 px to keep uploads fast.</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {items.map((g) => (
-                    <div key={g.id} className="glass p-3">
-                        <img src={g.image_url} alt="" className="h-40 w-full object-cover border border-white/5" />
-                        <input
-                            defaultValue={g.caption}
-                            onBlur={(e) => updateCaption(g, e.target.value)}
-                            placeholder="Caption…"
-                            className="w-full mt-2 bg-white/5 border border-white/10 focus:border-gold focus:outline-none px-2 py-1 text-xs"
-                        />
-                        <button onClick={() => remove(g.id)} className="w-full mt-2 border border-red-500/30 text-red-400 py-1 text-xs uppercase tracking-widest hover:bg-red-500/10 inline-flex items-center justify-center gap-2">
-                            <Trash2 size={12} /> Delete
-                        </button>
-                    </div>
-                ))}
+                {items.map((g) => <GalleryCard key={g.id} item={g} onChanged={refresh} onDelete={() => remove(g.id)} />)}
             </div>
         </Section>
+    );
+}
+
+function GalleryCard({ item, onChanged, onDelete }) {
+    const [caption, setCaption] = useState(item.caption || "");
+    const [saving, setSaving] = useState(false);
+    const dirty = caption !== (item.caption || "");
+    const save = async () => {
+        setSaving(true);
+        try {
+            await api.put(`/gallery/${item.id}`, { image_url: item.image_url, caption, order: item.order ?? 0 });
+            toast.success("Caption saved");
+            onChanged();
+        } catch {
+            toast.error("Save failed");
+        }
+        setSaving(false);
+    };
+    return (
+        <div className="glass p-3">
+            <img src={item.image_url} alt="" className="h-40 w-full object-cover border border-white/5" />
+            <input
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Caption…"
+                className="w-full mt-2 bg-white/5 border border-white/10 focus:border-gold focus:outline-none px-2 py-1 text-xs"
+            />
+            <button
+                onClick={save}
+                disabled={!dirty || saving}
+                data-testid={`gallery-save-${item.id}`}
+                className="w-full mt-2 btn-gold py-1.5 text-xs uppercase tracking-widest font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-2"
+            >
+                {saving ? <Loader2 className="animate-spin" size={12} /> : <Save size={12} />} Save caption
+            </button>
+            <button onClick={onDelete} className="w-full mt-2 border border-red-500/30 text-red-400 py-1 text-xs uppercase tracking-widest hover:bg-red-500/10 inline-flex items-center justify-center gap-2">
+                <Trash2 size={12} /> Delete
+            </button>
+        </div>
     );
 }
 
@@ -709,4 +763,3 @@ function AccountTab() {
         </Section>
     );
 }
-
