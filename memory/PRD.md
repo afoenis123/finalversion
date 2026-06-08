@@ -40,6 +40,8 @@ Klant wil een professionele, stoere car-wrapping website met:
 - iteration_2.json — 30/30 backend, frontend identified 2 HIGH issues (badge re-injection, Pages prompt UX)
 - iteration_4.json — Instagram grid + larger logo, 100% green
 - iteration_5.json — 3-card Socials hub (IG/FB/TikTok), scroll progress, floating WhatsApp, animated counters, deployment artifacts — 100% green, deployment_agent PASS
+- iteration_6.json — CRITICAL live-site fixes: gallery newest-first sort + created_at backfill; explicit per-card save button + visible upload errors; client-side image down-scaling (max 2000px JPEG) → no more upload hangs; Analytics block (GA, Meta Pixel, custom head/body HTML) added to SiteContent + admin UI + runtime injector; admin password seed bug fixed (was reverting every restart). Backend 11/11 pytest, gallery DELETE route restored (decorator-on-newline bug fixed by testing agent).
+- iteration_7.json — confirmed Analytics save persistence after functional-setState fix; 100% green
 
 ## Personas
 - **Eigenaar (admin)**: beheert content, prijzen, gallery, leest contactberichten

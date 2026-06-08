@@ -19,7 +19,7 @@ function App() {
         <LanguageProvider>
             <BrowserRouter>
                 <AnalyticsBoot />
-                <Toaster position="top-right" theme="dark" richColors />
+                <Toaster position="bottom-left" theme="dark" richColors duration={3000} />
                 <Routes>
                     <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
                     <Route path="/services" element={<MarketingLayout><Services /></MarketingLayout>} />
