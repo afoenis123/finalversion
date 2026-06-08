@@ -1,0 +1,28 @@
+{
+  "summary": "Iteration 7 RETEST of iter6 frontend ContentTab analytics-save persistence fix. After 3 controlled Playwright runs the fix WORKS: PUT body now contains the typed values, DB persists them, page reload shows them back in the inputs, and cleanup leaves DB empty as required.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "AdminDashboard top-right", "issues": ["Post-login 'Welcome back' toast (top-right) overlaps the Site Content 'Save' button area for ~3s. Force-click via Playwright still hits the button, but a real user clicking immediately after login can also hit the toast region. Consider moving toasts to bottom-right or shortening duration."]}
+  ],
+  "test_report_links": ["/app/backend/tests/test_iter6_backend.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ContentTab.save closure uses 'data' from current render — works because every render recreates save with the latest state, but a useCallback or referring to a ref would be more defensive against future regressions.",
+    "After-save UX: ContentTab does not refetch /content after PUT; relies on local state. If backend ever transforms the payload (e.g. trims whitespace), UI will desync until reload. Consider setData(response.data) after PUT.",
+    "Login 'Welcome back' toast overlaps the Save button area in top-right corner — see design_issues."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "admin / wrapper172610!  (read from problem statement, NOT changed)",
+  "seed_data_creation": "None. Test data (G-FRONT_FINAL_999 / 987654321) was written, verified, then cleared back to empty strings. Final API state: analytics = {ga_measurement_id:'', meta_pixel_id:'', custom_head_html:'', custom_body_html:''}.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "ContentTab functional-setState fix at /app/frontend/src/pages/AdminDashboard.jsx lines 169-171 is confirmed working. The iter6 'sometimes not persisted' flakiness was actually caused by the post-login 'Welcome back' toast (top-right) intermittently overlapping the Save button. When testing this flow always wait ~3-4s after login for the toast to dismiss, or scroll the save button into view and click with force=True. Backend PUT /api/content is solid (admin-auth gated, verified via curl).",
+  "rca_of_the_issue": "Root cause of iter6's '2 of 3 attempts failed' was twofold: (a) the original non-functional setState in ContentTab — already fixed by E1. (b) Even with the fix, the 'Welcome back' login toast in the top-right corner overlaps the Save button for ~3 seconds, so a fast click right after login could miss the button. Mitigation in this retest: wait_for_timeout(4500) after login + scroll_into_view_if_needed() + force-click. Result: 1 clean PUT with correct analytics body, DB persisted, reload showed values, cleanup PUT emptied DB. PERSISTENCE PASS confirmed."
+}

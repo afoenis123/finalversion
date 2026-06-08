@@ -166,9 +166,9 @@ function ContentTab() {
     const [saving, setSaving] = useState(false);
     useEffect(() => { api.get("/content").then((r) => setData(r.data)); }, []);
     if (!data) return null;
-    const set = (k, v) => setData({ ...data, [k]: v });
-    const setContact = (k, v) => setData({ ...data, contact: { ...data.contact, [k]: v } });
-    const setAnalytics = (k, v) => setData({ ...data, analytics: { ...(data.analytics || {}), [k]: v } });
+    const set = (k, v) => setData((d) => ({ ...d, [k]: v }));
+    const setContact = (k, v) => setData((d) => ({ ...d, contact: { ...(d.contact || {}), [k]: v } }));
+    const setAnalytics = (k, v) => setData((d) => ({ ...d, analytics: { ...(d.analytics || {}), [k]: v } }));
     const save = async () => {
         setSaving(true);
         try { await api.put("/content", data); toast.success("Saved"); } catch { toast.error("Save failed"); }

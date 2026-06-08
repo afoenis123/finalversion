@@ -693,6 +693,12 @@ async def on_startup():
         [{"$set": {"created_at": now_iso()}}],
     )
 
+    # Backfill analytics block on legacy site_content singleton
+    await db.site_content.update_one(
+        {"_id": "singleton", "analytics": {"$exists": False}},
+        {"$set": {"analytics": Analytics().model_dump()}},
+    )
+
 
     # Seed videos
     if await db.videos.count_documents({}) == 0:
