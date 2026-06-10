@@ -42,6 +42,7 @@ Klant wil een professionele, stoere car-wrapping website met:
 - iteration_5.json — 3-card Socials hub (IG/FB/TikTok), scroll progress, floating WhatsApp, animated counters, deployment artifacts — 100% green, deployment_agent PASS
 - iteration_6.json — CRITICAL live-site fixes: gallery newest-first sort + created_at backfill; explicit per-card save button + visible upload errors; client-side image down-scaling (max 2000px JPEG) → no more upload hangs; Analytics block (GA, Meta Pixel, custom head/body HTML) added to SiteContent + admin UI + runtime injector; admin password seed bug fixed (was reverting every restart). Backend 11/11 pytest, gallery DELETE route restored (decorator-on-newline bug fixed by testing agent).
 - iteration_7.json — confirmed Analytics save persistence after functional-setState fix; 100% green
+- iteration_8.json — Quote calculator + Testimonials carousel + Newsletter signup + GDPR cookie banner + 3 new admin tabs (Quotes/Testimonials/Subscribers w/ CSV export) + Dockerfile + docker-compose + setup script + backup script + README v2 — 15/15 backend pytest, all frontend flows green, rate-limit verified live (429 on 9th rapid POST), deployment_agent PASS ✅
 
 ## Personas
 - **Eigenaar (admin)**: beheert content, prijzen, gallery, leest contactberichten
