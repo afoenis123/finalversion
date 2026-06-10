@@ -9,6 +9,9 @@ import api from "./api";
  */
 export default function useAnalyticsInjector() {
     useEffect(() => {
+        // Respect cookie consent — only inject 3rd-party analytics after explicit accept
+        const consent = (typeof window !== "undefined") && window.localStorage.getItem("dws_cookies_v1");
+        if (consent !== "accepted") return;
         let mounted = true;
         api.get("/content").then((r) => {
             if (!mounted) return;

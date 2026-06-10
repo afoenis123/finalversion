@@ -251,6 +251,43 @@ class ContactIn(BaseModel):
     message: str
 
 
+class QuoteIn(BaseModel):
+    name: str
+    email: EmailStr
+    phone: Optional[str] = ""
+    vehicle_size: str = "medium"
+    finish: str = "premium"
+    extras: List[str] = []
+    indicative_price: str = ""
+    message: str = ""
+
+
+class Testimonial(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    car: str = ""
+    content: str
+    rating: int = 5
+    image_url: str = ""
+    order: int = 0
+    created_at: str = Field(default_factory=now_iso)
+
+
+class TestimonialUpsert(BaseModel):
+    name: str
+    car: str = ""
+    content: str
+    rating: int = 5
+    image_url: str = ""
+    order: int = 0
+
+
+class SubscriberIn(BaseModel):
+    email: EmailStr
+    first_name: Optional[str] = ""
+
+
+
 class MessageOut(BaseModel):
     id: str
     name: str
@@ -534,6 +571,131 @@ async def unread_count(_admin: dict = Depends(get_current_admin)):
 
 
 # --------------------------------------------------------------------------- #
+# Quotes
+# --------------------------------------------------------------------------- #
+@api.post("/quotes")
+async def submit_quote(payload: QuoteIn):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "name": payload.name,
+        "email": payload.email,
+        "phone": payload.phone or "",
+        "vehicle_size": payload.vehicle_size,
+        "finish": payload.finish,
+        "extras": payload.extras,
+        "indicative_price": payload.indicative_price,
+        "message": payload.message,
+        "status": "new",
+        "created_at": now_iso(),
+    }
+    await db.quotes.insert_one(doc)
+    return {"ok": True, "id": doc["id"]}
+
+
+@api.get("/quotes")
+async def list_quotes(_admin: dict = Depends(get_current_admin)):
+    cursor = db.quotes.find({}, {"_id": 0}).sort("created_at", -1)
+    return await cursor.to_list(500)
+
+
+@api.patch("/quotes/{qid}")
+async def update_quote(qid: str, body: Dict[str, Any], _admin: dict = Depends(get_current_admin)):
+    allowed = {k: v for k, v in body.items() if k in {"status"}}
+    if allowed:
+        await db.quotes.update_one({"id": qid}, {"$set": allowed})
+    return {"ok": True}
+
+
+@api.delete("/quotes/{qid}")
+async def delete_quote(qid: str, _admin: dict = Depends(get_current_admin)):
+    await db.quotes.delete_one({"id": qid})
+    return {"ok": True}
+
+
+@api.get("/quotes/unread-count")
+async def quotes_unread(_admin: dict = Depends(get_current_admin)):
+    count = await db.quotes.count_documents({"status": "new"})
+    return {"count": count}
+
+
+# --------------------------------------------------------------------------- #
+# Testimonials
+# --------------------------------------------------------------------------- #
+@api.get("/testimonials")
+async def list_testimonials():
+    cursor = db.testimonials.find({}, {"_id": 0}).sort("order", 1)
+    return await cursor.to_list(200)
+
+
+@api.post("/testimonials")
+async def add_testimonial(payload: TestimonialUpsert, _admin: dict = Depends(get_current_admin)):
+    item = Testimonial(**payload.model_dump())
+    await db.testimonials.insert_one(item.model_dump())
+    return item.model_dump()
+
+
+@api.put("/testimonials/{tid}")
+async def update_testimonial(tid: str, payload: TestimonialUpsert, _admin: dict = Depends(get_current_admin)):
+    res = await db.testimonials.update_one({"id": tid}, {"$set": payload.model_dump()})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Not found")
+    return await db.testimonials.find_one({"id": tid}, {"_id": 0})
+
+
+@api.delete("/testimonials/{tid}")
+async def delete_testimonial(tid: str, _admin: dict = Depends(get_current_admin)):
+    await db.testimonials.delete_one({"id": tid})
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+# Newsletter subscribers
+# --------------------------------------------------------------------------- #
+@api.post("/subscribe")
+async def subscribe(payload: SubscriberIn):
+    existing = await db.subscribers.find_one({"email": payload.email.lower()})
+    if existing:
+        return {"ok": True, "already": True}
+    await db.subscribers.insert_one({
+        "id": str(uuid.uuid4()),
+        "email": payload.email.lower(),
+        "first_name": (payload.first_name or "").strip(),
+        "created_at": now_iso(),
+    })
+    return {"ok": True}
+
+
+@api.get("/subscribers")
+async def list_subscribers(_admin: dict = Depends(get_current_admin)):
+    cursor = db.subscribers.find({}, {"_id": 0}).sort("created_at", -1)
+    return await cursor.to_list(2000)
+
+
+@api.delete("/subscribers/{sid}")
+async def delete_subscriber(sid: str, _admin: dict = Depends(get_current_admin)):
+    await db.subscribers.delete_one({"id": sid})
+    return {"ok": True}
+
+
+@api.get("/subscribers.csv")
+async def subscribers_csv(_admin: dict = Depends(get_current_admin)):
+    from fastapi.responses import PlainTextResponse
+    cursor = db.subscribers.find({}, {"_id": 0}).sort("created_at", -1)
+    rows = await cursor.to_list(5000)
+    lines = ["email,first_name,created_at"]
+    for r in rows:
+        email = (r.get("email") or "").replace(",", " ")
+        first = (r.get("first_name") or "").replace(",", " ")
+        created = r.get("created_at", "")
+        lines.append(f"{email},{first},{created}")
+    return PlainTextResponse(
+        "\n".join(lines),
+        headers={"Content-Disposition": 'attachment; filename="diwans-subscribers.csv"'},
+        media_type="text/csv",
+    )
+
+
+# --------------------------------------------------------------------------- #
 # Health
 # --------------------------------------------------------------------------- #
 @api.get("/")
@@ -637,6 +799,34 @@ DEFAULT_LOGO_URL = "https://customer-assets.emergentagent.com/job_33403132-691c-
 DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1603584173870-7f23fdae1b7a?auto=format&fit=crop&q=80"
 
 
+DEFAULT_TESTIMONIALS = [
+    {
+        "name": "Jeroen V.",
+        "car": "BMW M4 Competition · Satin Gold Wrap",
+        "content": "Topservice van A tot Z. De wrap is millimeter-precies aangebracht en de details rond de wielkasten zijn meesterlijk. Mijn M4 staat eruit alsof hij zo uit de fabriek komt.",
+        "rating": 5,
+        "image_url": "",
+        "order": 1,
+    },
+    {
+        "name": "Stéphanie L.",
+        "car": "Audi RS3 · Matte Black",
+        "content": "Communicatie was tip-top, de wagen werd binnen de afgesproken termijn opgeleverd en de finish is bezopen scherp. Ik raad Diwans absoluut aan.",
+        "rating": 5,
+        "image_url": "",
+        "order": 2,
+    },
+    {
+        "name": "Karim D.",
+        "car": "Tesla Model 3 · Color-shift purple/blue",
+        "content": "De color-shift wrap trekt overal de aandacht. Het team heeft elke twijfel mee uitgewerkt en uiteindelijk durfde ik te kiezen voor de gewaagde combinatie — geen seconde spijt.",
+        "rating": 5,
+        "image_url": "",
+        "order": 3,
+    },
+]
+
+
 @app.on_event("startup")
 async def on_startup():
     # Seed admin ONLY if no admin exists yet. We do NOT override an existing
@@ -686,6 +876,13 @@ async def on_startup():
             item = GalleryItem(image_url=url, caption="", order=idx)
             await db.gallery.insert_one(item.model_dump())
         logger.info("Seeded default gallery")
+
+    # Seed testimonials
+    if await db.testimonials.count_documents({}) == 0:
+        for t in DEFAULT_TESTIMONIALS:
+            item = Testimonial(**t)
+            await db.testimonials.insert_one(item.model_dump())
+        logger.info("Seeded default testimonials")
 
     # Backfill created_at for legacy gallery items
     await db.gallery.update_many(

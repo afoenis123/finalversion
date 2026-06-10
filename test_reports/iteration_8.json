@@ -1,0 +1,51 @@
+{
+  "summary": "Iteration 8 full E2E review: 15/15 pytest backend tests pass and all targeted frontend flows work. Quote calculator (price math + POST), Testimonials carousel (next button, seeded >=3), Newsletter signup, GDPR cookie banner (decline → no banner on reload + window.dataLayer is undefined), and all 3 new admin tabs (Quotes / Testimonials / Subscribers with Export CSV) render and integrate with backend. Hosting files (Dockerfile.backend, Dockerfile.frontend, docker-compose.yml, deploy/nginx.docker.conf, scripts/setup.sh, scripts/backup-mongo.sh, /app/.env.example) all exist and lint clean (bash -n, yaml.safe_load).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter8_backend.py",
+    "/app/test_reports/pytest/iter8_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py is 925 lines and growing — consider splitting into routers (quotes_router.py, testimonials_router.py, subscribers_router.py) once it crosses 1000 lines; right now still maintainable but trending in that direction.",
+    "POST /api/quotes and POST /api/subscribe are completely public with no rate limiting / captcha — easy spam vector. Recommend an IP-based throttle (e.g. slowapi) or simple per-IP cooldown in Mongo before going to production.",
+    "POST /api/testimonials returns 200 on success but item.model_dump() leaks no _id (good); however the route uses a model that doesn't enforce rating 1..5 — a malicious admin payload could set rating=999. Add `rating: int = Field(default=5, ge=1, le=5)` on TestimonialUpsert/Testimonial.",
+    "Subscribers CSV writes raw user-supplied email/first_name; comma-stripping is done but newline / formula-injection (=cmd, @cmd) is not escaped. Low risk for internal admin export but worth a note.",
+    "analytics.js correctly short-circuits when consent != 'accepted'. However once a user clicks Accept later, the hook does not re-run (mounted-once useEffect). User must reload to get analytics injected — acceptable but worth documenting."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter8_backend.py"
+  ],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% (all targeted flows)"},
+  "test_credentials": "admin / wrapper172610! — NOT changed during this run",
+  "seed_data_creation": "Test created 1 quote, 2 subscribers and 1 transient testimonial during the run; ALL cleaned up via DELETE at end. Final state: no TEST_ rows in quotes/subscribers/testimonials. The 3 default seeded testimonials remain intact.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/test_iter8_backend.py (run with REACT_APP_BACKEND_URL=... pytest ... — env var is REQUIRED). The two admin-required negative tests use a fresh `requests.get/post` (NOT the shared session) because /api/auth/login sets an httpOnly cookie that would otherwise authenticate subsequent same-session requests. The admin login form has NO name attribute on inputs — use query_selector_all('input') and index [0]=username, [1]=password. Cookie banner appears whenever localStorage 'dws_cookies_v1' is unset; clear it with page.evaluate(\"localStorage.removeItem('dws_cookies_v1')\") then reload. When banner is in the way of other tests, click [data-testid=cookie-accept] once to dismiss. Default seeded testimonials are in Dutch (NL).",
+  "verified_features": [
+    "GET /api/testimonials returns 3 seeded NL items with name/car/content/rating",
+    "POST /api/quotes (no auth) -> {ok:true,id:<uuid>}, appears at index 0 in admin GET",
+    "PATCH /api/quotes/{id} status=read + DELETE both persist",
+    "GET /api/quotes/unread-count returns int",
+    "POST /api/subscribe dedupes (2nd call returns already:true, listing has 1 row)",
+    "GET /api/subscribers.csv: text/csv + Content-Disposition attachment + header 'email,first_name,created_at'",
+    "Testimonial CRUD admin (POST/PUT/DELETE)",
+    "Quote calculator: changing size (medium→large) + finish (premium→specialty) + extras updated qc-price-box from €2500-3000 → €4500-6000",
+    "Quote submit shows [data-testid=quote-done] panel",
+    "TestimonialsCarousel: testimonial-next changes the visible quote text",
+    "NewsletterSignup: submit shows 'Ingeschreven!' success and creates subscriber row",
+    "CookieBanner: visible on first load, decline persists 'declined' in localStorage, banner not shown after reload, window.dataLayer === undefined (analytics correctly NOT injected)",
+    "Admin sidebar: tab-quotes / tab-testimonials / tab-subscribers all render their content; export-subscribers button present",
+    "Regression: /api/content, /api/pricing, /api/gallery still 200",
+    "Hosting files: bash -n on both scripts OK, docker-compose.yml parses as valid YAML, all Dockerfiles + nginx.docker.conf + .env.example present"
+  ],
+  "rca_of_the_issue": "n/a — no bugs found in this iteration."
+}

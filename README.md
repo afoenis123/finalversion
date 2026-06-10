@@ -83,7 +83,52 @@ yarn start
 
 ## Production hosting on a private server
 
-The site is plain server-side, no Kubernetes required. Below is a Debian/Ubuntu setup with **nginx + systemd + MongoDB + Let's Encrypt**.
+You have **two paths** to host this on your own server. Pick the one that fits.
+
+### A · One-command Docker deploy (recommended)
+
+This builds and runs MongoDB + backend + nginx (serving the React build) as 3 containers.
+
+```bash
+# 1. Install Docker + compose plugin on the server (Debian/Ubuntu)
+curl -fsSL https://get.docker.com | sudo sh
+
+# 2. Pull the code
+git clone <your-repo-url> /var/www/diwans
+cd /var/www/diwans
+
+# 3. Generate .env (creates JWT_SECRET automatically, then asks you to edit it)
+bash scripts/setup.sh
+nano .env   # set ADMIN_PASSWORD and REACT_APP_BACKEND_URL
+
+# 4. Build & start (~3 min first time)
+bash scripts/setup.sh
+
+# 5. (recommended) Put nginx + Let's Encrypt in front for HTTPS
+sudo apt install -y nginx certbot python3-certbot-nginx
+sudo cp deploy/nginx.conf.example /etc/nginx/sites-available/diwans
+sudo sed -i 's/yourdomain.tld/diwanswrapping.be/g' /etc/nginx/sites-available/diwans
+# Change root + remove /api/ block (the docker container already serves both)
+# OR easier: change the docker-compose 'frontend' port mapping to 127.0.0.1:8080:80
+# and proxy_pass everything to http://127.0.0.1:8080 in nginx
+sudo ln -s /etc/nginx/sites-available/diwans /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d diwanswrapping.be -d www.diwanswrapping.be
+
+# Useful commands
+docker compose ps                # status
+docker compose logs -f backend   # tail backend logs
+docker compose restart backend   # restart one service
+docker compose down              # stop everything
+docker compose pull && docker compose up -d --build   # update after git pull
+
+# Automated daily MongoDB backup (add to root crontab)
+# 0 3 * * *   cd /var/www/diwans && bash scripts/backup-mongo.sh >> backups/cron.log 2>&1
+```
+
+### B · Bare-metal deploy (no Docker)
+
+The site is plain server-side. Below is a Debian/Ubuntu setup with **nginx + systemd + MongoDB + Let's Encrypt**.
 
 ### 1. Prerequisites
 

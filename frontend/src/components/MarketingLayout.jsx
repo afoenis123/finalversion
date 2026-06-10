@@ -3,6 +3,7 @@ import Navbar from "./Navbar";
 import Footer from "./Footer";
 import ScrollProgress from "./ScrollProgress";
 import FloatingWhatsApp from "./FloatingWhatsApp";
+import CookieBanner from "./CookieBanner";
 
 export default function MarketingLayout({ children }) {
     return (
@@ -11,6 +12,7 @@ export default function MarketingLayout({ children }) {
             <Navbar />
             <main className="flex-1">{children}</main>
             <FloatingWhatsApp />
+            <CookieBanner />
             <Footer />
         </div>
     );

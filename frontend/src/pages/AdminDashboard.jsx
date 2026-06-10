@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { LogOut, Save, Plus, Trash2, Upload, Eye, Mail, Image as ImgIcon, Settings, Tag, FileText, Loader2, Video, Layout, User, ArrowUp, ArrowDown } from "lucide-react";
+import { LogOut, Save, Plus, Trash2, Upload, Eye, Mail, Image as ImgIcon, Settings, Tag, FileText, Loader2, Video, Layout, User, ArrowUp, ArrowDown, Star, Download, Calculator } from "lucide-react";
 import api from "../lib/api";
 import { fileToOptimizedDataUrl } from "../lib/imageUpload";
 import { toast } from "sonner";
@@ -13,6 +13,9 @@ const TABS = [
     { key: "videos", label: "Videos", icon: Video },
     { key: "pages", label: "Pages", icon: Layout },
     { key: "messages", label: "Messages", icon: Mail },
+    { key: "quotes", label: "Quotes", icon: Calculator },
+    { key: "testimonials", label: "Testimonials", icon: Star },
+    { key: "subscribers", label: "Subscribers", icon: Download },
     { key: "account", label: "Account", icon: User },
 ];
 
@@ -85,6 +88,9 @@ export default function AdminDashboard() {
                 {tab === "videos" && <VideosTab />}
                 {tab === "pages" && <PagesTab />}
                 {tab === "messages" && <MessagesTab onChange={() => api.get("/messages/unread-count").then((r) => setUnread(r.data.count))} />}
+                {tab === "quotes" && <QuotesTab />}
+                {tab === "testimonials" && <TestimonialsTab />}
+                {tab === "subscribers" && <SubscribersTab />}
                 {tab === "account" && <AccountTab />}
             </main>
         </div>
@@ -763,3 +769,177 @@ function AccountTab() {
         </Section>
     );
 }
+
+function QuotesTab() {
+    const [items, setItems] = useState([]);
+    const [open, setOpen] = useState(null);
+    const refresh = () => api.get("/quotes").then((r) => setItems(r.data));
+    useEffect(() => { refresh(); }, []);
+    const markRead = async (q) => { await api.patch(`/quotes/${q.id}`, { status: "read" }); refresh(); };
+    const remove = async (id) => { if (!confirm("Delete quote request?")) return; await api.delete(`/quotes/${id}`); refresh(); };
+    return (
+        <Section title="Quote requests">
+            <div className="glass overflow-hidden">
+                <table className="w-full text-sm" data-testid="quotes-table">
+                    <thead className="border-b border-white/10">
+                        <tr>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest">Status</th>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest">Name</th>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest">Vehicle / Finish</th>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest">Indicative</th>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest hidden md:table-cell">Date</th>
+                            <th className="p-4" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-white/40">No quote requests yet.</td></tr>}
+                        {items.map((q) => (
+                            <tr key={q.id} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                <td className="p-4"><span className={`inline-block w-2 h-2 rounded-full ${q.status === "new" ? "bg-gold" : "bg-white/30"}`} /></td>
+                                <td className="p-4 font-semibold">{q.name}<div className="text-[10px] text-white/50 mt-0.5">{q.email}</div></td>
+                                <td className="p-4 text-white/70 capitalize">{q.vehicle_size} · {q.finish}<div className="text-[10px] text-white/40">{(q.extras || []).join(", ")}</div></td>
+                                <td className="p-4 text-gold font-display">{q.indicative_price}</td>
+                                <td className="p-4 text-white/50 text-xs hidden md:table-cell">{new Date(q.created_at).toLocaleString()}</td>
+                                <td className="p-4 text-right">
+                                    <button onClick={() => { setOpen(q); if (q.status === "new") markRead(q); }} className="text-gold hover:underline text-xs uppercase tracking-widest mr-3 inline-flex items-center gap-1"><Eye size={12}/> View</button>
+                                    <button onClick={() => remove(q.id)} className="text-red-400 hover:underline text-xs uppercase tracking-widest inline-flex items-center gap-1"><Trash2 size={12}/> Delete</button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {open && (
+                <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6" onClick={() => setOpen(null)}>
+                    <div className="glass p-8 max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+                        <div className="text-xs uppercase tracking-[0.3em] text-gold mb-1">Quote from</div>
+                        <div className="font-display text-3xl">{open.name}</div>
+                        <div className="text-white/60 text-sm mt-1 mb-5">{open.email} · {open.phone}</div>
+                        <div className="grid grid-cols-2 gap-3 mb-5 text-sm">
+                            <div><span className="text-gold text-xs uppercase tracking-widest mr-2">Vehicle</span>{open.vehicle_size}</div>
+                            <div><span className="text-gold text-xs uppercase tracking-widest mr-2">Finish</span>{open.finish}</div>
+                            <div className="col-span-2"><span className="text-gold text-xs uppercase tracking-widest mr-2">Extras</span>{(open.extras || []).join(", ") || "—"}</div>
+                            <div className="col-span-2"><span className="text-gold text-xs uppercase tracking-widest mr-2">Indicative</span><span className="text-gold font-display text-xl">{open.indicative_price}</span></div>
+                        </div>
+                        {open.message && <div className="border-l-2 border-gold pl-5 text-white/85 whitespace-pre-wrap mb-5">{open.message}</div>}
+                        <div className="flex gap-3">
+                            <a href={`mailto:${open.email}?subject=Diwans%20-%20Jouw%20offerte`} className="btn-gold px-5 py-2 text-xs uppercase tracking-widest font-semibold">Reply by email</a>
+                            <a href={`https://wa.me/${(open.phone || "").replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="btn-outline-gold px-5 py-2 text-xs uppercase tracking-widest">WhatsApp</a>
+                            <button onClick={() => setOpen(null)} className="border border-white/10 px-5 py-2 text-xs uppercase tracking-widest hover:border-white/30">Close</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </Section>
+    );
+}
+
+function TestimonialsTab() {
+    const [items, setItems] = useState([]);
+    const refresh = () => api.get("/testimonials").then((r) => setItems(r.data));
+    useEffect(() => { refresh(); }, []);
+    const add = async () => {
+        await api.post("/testimonials", { name: "Nieuwe klant", car: "", content: "", rating: 5, image_url: "", order: items.length + 1 });
+        refresh();
+    };
+    const remove = async (id) => { if (!confirm("Delete testimonial?")) return; await api.delete(`/testimonials/${id}`); refresh(); };
+    return (
+        <Section title="Testimonials" action={
+            <button data-testid="add-testimonial" onClick={add} className="btn-gold px-5 py-3 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                <Plus size={14} /> Add
+            </button>
+        }>
+            <div className="space-y-4">
+                {items.length === 0 && <div className="text-center text-white/40 py-12">No testimonials yet.</div>}
+                {items.map((t) => <TestimonialCard key={t.id} testimonial={t} onSaved={refresh} onDelete={() => remove(t.id)} />)}
+            </div>
+        </Section>
+    );
+}
+
+function TestimonialCard({ testimonial, onSaved, onDelete }) {
+    const [t, setT] = useState(testimonial);
+    const [saving, setSaving] = useState(false);
+    const save = async () => {
+        setSaving(true);
+        try {
+            await api.put(`/testimonials/${testimonial.id}`, { name: t.name, car: t.car, content: t.content, rating: t.rating, image_url: t.image_url, order: t.order });
+            toast.success("Saved");
+            onSaved();
+        } catch { toast.error("Failed"); }
+        setSaving(false);
+    };
+    return (
+        <div className="glass p-6">
+            <div className="grid md:grid-cols-3 gap-3 mb-3">
+                <TextField label="Name" value={t.name} onChange={(v) => setT({ ...t, name: v })} />
+                <TextField label="Car / project" value={t.car} onChange={(v) => setT({ ...t, car: v })} />
+                <TextField label="Rating (1-5)" type="number" value={t.rating} onChange={(v) => setT({ ...t, rating: Math.max(1, Math.min(5, parseInt(v) || 5)) })} />
+            </div>
+            <ImageField label="Photo (optional)" url={t.image_url} onChange={(v) => setT({ ...t, image_url: v })} />
+            <div className="mb-4">
+                <label className="block text-xs uppercase tracking-widest text-white/60 mb-2">Quote</label>
+                <textarea rows={3} value={t.content} onChange={(e) => setT({ ...t, content: e.target.value })} className="w-full bg-white/5 border border-white/10 focus:border-gold focus:outline-none px-3 py-2 text-sm" />
+            </div>
+            <div className="flex justify-end gap-2">
+                <button onClick={onDelete} className="border border-red-500/30 text-red-400 px-4 py-2 text-xs uppercase tracking-widest hover:bg-red-500/10 inline-flex items-center gap-2"><Trash2 size={14}/> Delete</button>
+                <button onClick={save} disabled={saving} className="btn-gold px-5 py-2 text-xs uppercase tracking-widest font-semibold inline-flex items-center gap-2">
+                    {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />} Save
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function SubscribersTab() {
+    const [items, setItems] = useState([]);
+    const refresh = () => api.get("/subscribers").then((r) => setItems(r.data));
+    useEffect(() => { refresh(); }, []);
+    const remove = async (id) => { if (!confirm("Remove subscriber?")) return; await api.delete(`/subscribers/${id}`); refresh(); };
+    const download = async () => {
+        try {
+            const res = await api.get("/subscribers.csv", { responseType: "blob" });
+            const url = URL.createObjectURL(res.data);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "diwans-subscribers.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+        } catch { toast.error("Download failed"); }
+    };
+    return (
+        <Section title="Newsletter subscribers" action={
+            <button data-testid="export-subscribers" onClick={download} className="btn-gold px-5 py-3 inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold">
+                <Download size={14} /> Export CSV
+            </button>
+        }>
+            <div className="glass overflow-hidden">
+                <table className="w-full text-sm">
+                    <thead className="border-b border-white/10">
+                        <tr>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest">Email</th>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest hidden md:table-cell">First name</th>
+                            <th className="text-left p-4 text-gold uppercase text-xs tracking-widest hidden md:table-cell">Joined</th>
+                            <th className="p-4" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.length === 0 && <tr><td colSpan={4} className="p-8 text-center text-white/40">No subscribers yet.</td></tr>}
+                        {items.map((s) => (
+                            <tr key={s.id} className="border-b border-white/5">
+                                <td className="p-4">{s.email}</td>
+                                <td className="p-4 text-white/70 hidden md:table-cell">{s.first_name || "—"}</td>
+                                <td className="p-4 text-white/50 text-xs hidden md:table-cell">{new Date(s.created_at).toLocaleDateString()}</td>
+                                <td className="p-4 text-right">
+                                    <button onClick={() => remove(s.id)} className="text-red-400 hover:underline text-xs uppercase tracking-widest inline-flex items-center gap-1"><Trash2 size={12}/> Remove</button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <p className="text-xs text-white/40 mt-4">Total: {items.length} subscribers</p>
+        </Section>
+    );
+}
+

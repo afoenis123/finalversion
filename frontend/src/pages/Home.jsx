@@ -6,6 +6,8 @@ import { useLang } from "../lib/i18n";
 import { useSEO } from "../lib/seo";
 import useCountUp from "../lib/useCountUp";
 import ContactForm from "../components/ContactForm";
+import TestimonialsCarousel from "../components/TestimonialsCarousel";
+import QuoteCalculator from "../components/QuoteCalculator";
 
 const T_PROCESS = {
     nl: [
@@ -244,6 +246,9 @@ export default function Home() {
                 </div>
             </section>
 
+            {/* Testimonials */}
+            <TestimonialsCarousel />
+
             {/* Why us */}
             <section className="py-24 md:py-32 px-6 md:px-12 max-w-7xl mx-auto" data-testid="home-why">
                 <div className="grid md:grid-cols-12 gap-10 items-start">
@@ -430,21 +435,24 @@ export default function Home() {
                 </div>
             </section>
 
-            {/* Contact */}
+            {/* Contact + Quote */}
             <section className="py-24 md:py-32 px-6 md:px-12 max-w-7xl mx-auto" data-testid="home-contact">
-                <div className="grid lg:grid-cols-2 gap-16 items-start">
-                    <div>
+                <div className="grid lg:grid-cols-12 gap-10 items-start">
+                    <div className="lg:col-span-5">
                         <div className="text-gold uppercase text-xs tracking-[0.4em] mb-3">// 04</div>
                         <h2 className="font-display text-5xl md:text-7xl mb-6">{t("sections.contact_title")}</h2>
-                        <p className="text-white/70 text-lg leading-relaxed max-w-md mb-8">{t("sections.contact_lead")}</p>
+                        <p className="text-white/70 text-lg leading-relaxed mb-8">{t("sections.contact_lead")}</p>
                         <div className="space-y-4 text-sm text-white/80">
                             <div><span className="text-gold uppercase tracking-widest text-xs mr-3">Studio</span>{content?.contact?.address}</div>
                             <div><span className="text-gold uppercase tracking-widest text-xs mr-3">Email</span>{content?.contact?.email}</div>
                             <div><span className="text-gold uppercase tracking-widest text-xs mr-3">Tel</span>{content?.contact?.phone}</div>
                         </div>
+                        <div className="mt-10 glass p-6">
+                            <ContactForm />
+                        </div>
                     </div>
-                    <div className="glass p-8">
-                        <ContactForm />
+                    <div className="lg:col-span-7">
+                        <QuoteCalculator />
                     </div>
                 </div>
             </section>

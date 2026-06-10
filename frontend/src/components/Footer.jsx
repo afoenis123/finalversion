@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { MapPin, Mail, Phone, MessageCircle, Instagram, Facebook } from "lucide-react";
 import { useLang } from "../lib/i18n";
 import api from "../lib/api";
+import NewsletterSignup from "./NewsletterSignup";
 
 export default function Footer() {
     const { t, lang, i18nVal } = useLang();
@@ -61,13 +62,14 @@ export default function Footer() {
 
                 <div>
                     <h4 className="font-display text-lg text-gold mb-4 tracking-wider">{t("footer.navigate")}</h4>
-                    <ul className="space-y-2 text-sm text-white/70">
+                    <ul className="space-y-2 text-sm text-white/70 mb-6">
                         <li><Link to="/services" className="hover:text-gold">{t("nav.services")}</Link></li>
                         <li><Link to="/pricing" className="hover:text-gold">{t("nav.pricing")}</Link></li>
                         <li><Link to="/gallery" className="hover:text-gold">{t("nav.gallery")}</Link></li>
                         <li><Link to="/contact" className="hover:text-gold">{t("nav.contact")}</Link></li>
                         <li><Link to="/admin/login" className="hover:text-gold opacity-50">{t("nav.admin")}</Link></li>
                     </ul>
+                    <NewsletterSignup />
                 </div>
             </div>
 
