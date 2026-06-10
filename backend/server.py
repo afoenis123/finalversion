@@ -85,6 +85,22 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# --- simple in-memory per-IP rate limiter for public POST endpoints --------- #
+_RATE_BUCKET: Dict[str, List[float]] = {}
+
+
+def public_rate_limit(request: Request, max_per_minute: int = 8) -> None:
+    """Allow at most `max_per_minute` POSTs per IP per 60s window."""
+    import time
+    ip = request.client.host if request.client else "anon"
+    now = time.time()
+    bucket = [t for t in _RATE_BUCKET.get(ip, []) if now - t < 60]
+    if len(bucket) >= max_per_minute:
+        raise HTTPException(429, "Too many requests — please try again in a minute.")
+    bucket.append(now)
+    _RATE_BUCKET[ip] = bucket
+
+
 # --------------------------------------------------------------------------- #
 # Models
 # --------------------------------------------------------------------------- #
@@ -267,7 +283,7 @@ class Testimonial(BaseModel):
     name: str
     car: str = ""
     content: str
-    rating: int = 5
+    rating: int = Field(default=5, ge=1, le=5)
     image_url: str = ""
     order: int = 0
     created_at: str = Field(default_factory=now_iso)
@@ -277,7 +293,7 @@ class TestimonialUpsert(BaseModel):
     name: str
     car: str = ""
     content: str
-    rating: int = 5
+    rating: int = Field(default=5, ge=1, le=5)
     image_url: str = ""
     order: int = 0
 
@@ -532,7 +548,8 @@ async def delete_video(vid: str, _admin: dict = Depends(get_current_admin)):
 # Contact / Messages
 # --------------------------------------------------------------------------- #
 @api.post("/contact")
-async def submit_contact(payload: ContactIn):
+async def submit_contact(payload: ContactIn, request: Request):
+    public_rate_limit(request)
     msg = {
         "id": str(uuid.uuid4()),
         "name": payload.name,
@@ -574,7 +591,8 @@ async def unread_count(_admin: dict = Depends(get_current_admin)):
 # Quotes
 # --------------------------------------------------------------------------- #
 @api.post("/quotes")
-async def submit_quote(payload: QuoteIn):
+async def submit_quote(payload: QuoteIn, request: Request):
+    public_rate_limit(request)
     doc = {
         "id": str(uuid.uuid4()),
         "name": payload.name,
@@ -652,7 +670,8 @@ async def delete_testimonial(tid: str, _admin: dict = Depends(get_current_admin)
 # Newsletter subscribers
 # --------------------------------------------------------------------------- #
 @api.post("/subscribe")
-async def subscribe(payload: SubscriberIn):
+async def subscribe(payload: SubscriberIn, request: Request):
+    public_rate_limit(request)
     existing = await db.subscribers.find_one({"email": payload.email.lower()})
     if existing:
         return {"ok": True, "already": True}
