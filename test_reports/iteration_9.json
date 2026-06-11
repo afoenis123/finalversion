@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 9 server-compatibility tightening verified end-to-end. Slimmed requirements.txt (PyJWT<=2.8.0, no pandas/numpy/emergentintegrations) still satisfies every import in server.py — backend imports cleanly and starts without errors. Admin login returns a valid 3-segment JWT (PyJWT 2.8.0 encodes correctly). Startup backfill uses plain {$set:{...}} (MongoDB 3.6 compatible, no pipeline). All 6 public GETs return 200 (content, services, pricing, gallery, videos, testimonials). Quote round-trip + subscriber CSV both work. Public-POST rate limiter triggers 429 (verified twice — via pytest and direct curl). 26/26 pytest backend tests pass (iter8 regression + iter9 new). Frontend homepage renders all 11 sections; admin panel logs in and shows all 11 tabs (content/services/pricing/gallery/videos/pages/messages/quotes/testimonials/subscribers/account) with no JS errors. All hosting artifacts validated: Dockerfile.backend EXPOSE/CMD=8000, Dockerfile.frontend takes REACT_APP_BACKEND_URL build-arg, docker-compose.yml parses with mongo+backend+frontend services, systemd uvicorn --port 8000, both nginx confs proxy to :8000, scripts/setup.sh + backup-mongo.sh pass bash -n, frontend/.env.example points to https://new.wrapping.diwans.be.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter9_backend.py",
+    "/app/backend/tests/test_iter8_backend.py",
+    "/app/test_reports/pytest/iter9_results.xml",
+    "/app/test_reports/pytest/iter9_full.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py reached 944 lines — still maintainable but past the 700-line guideline. Recommend splitting into routers/ (content_router.py, quotes_router.py, testimonials_router.py, subscribers_router.py, admin_router.py) before adding new features. Same recommendation was logged in iteration_8.",
+    "Rate limiter is in-memory (module-level dict _RATE_BUCKET). With --workers 2 in production Dockerfile.backend, each worker has its own bucket so effective ceiling becomes 16/min/IP instead of 8. For strict throttling on the customer server consider either --workers 1 or a Mongo-backed token bucket.",
+    "_RATE_BUCKET grows without eviction for inactive IPs (only prunes per-IP entries on hit). Long-running process behind a public URL will slowly accumulate keys. Minor memory leak — schedule a periodic cleanup or use a TTL-cache library (cachetools.TTLCache).",
+    "TestimonialUpsert / Testimonial model still does not enforce rating 1..5 (carried over from iter8) — admin can set rating=999 via PUT /api/testimonials/{id}.",
+    "Subscribers CSV export does not escape leading =, +, -, @ characters (formula-injection vector for Excel). Low risk for admin-only export but worth a one-line prefix-quote fix."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter9_backend.py"
+  ],
+  "success_rate": {"backend": "100% (26/26 — 11 new iter9 + 15 iter8 regression)", "frontend": "100% (homepage 11 sections + admin 11 tabs)"},
+  "test_credentials": "admin / wrapper172610! (unchanged, in /app/memory/test_credentials.md)",
+  "seed_data_creation": "During the run created and then deleted: 1 quote, 4 subscribers (test_iter9_*), 1 transient ratecheck@example.com from manual curl verification. Final DB state has zero TEST_* rows. The 3 default seeded testimonials remain intact.",
+  "hosting_artifacts_verified": {
+    "Dockerfile.backend": "FROM python:3.8-slim, EXPOSE 8000, CMD uvicorn --port 8000 --workers 2 — OK",
+    "Dockerfile.frontend": "ARG REACT_APP_BACKEND_URL passed to ENV — OK",
+    "docker-compose.yml": "parses, services=['mongo','backend','frontend'] — OK",
+    "deploy/diwans-backend.service.example": "uvicorn --port 8000 — OK",
+    "deploy/nginx.conf.example": "proxy_pass http://127.0.0.1:8000 — OK",
+    "deploy/nginx.docker.conf": "proxy_pass http://backend:8000 — OK",
+    "scripts/setup.sh & backup-mongo.sh": "bash -n passes — OK",
+    "/app/.env.example, /app/backend/.env.example, /app/frontend/.env.example": "all present; frontend points to https://new.wrapping.diwans.be — OK"
+  },
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Pytest suites: /app/backend/tests/test_iter8_backend.py + test_iter9_backend.py. Run with `REACT_APP_BACKEND_URL=... pytest backend/tests/ -v --junitxml=...`. Note: the rate-limit test (test_public_post_rate_limit_429) is sensitive to uvicorn --reload because the in-memory bucket clears on reload — if it ever fails with all 200s, just wait 60s and rerun (or use the curl harness `for i in $(seq 1 12); do curl ... /api/subscribe; done` which proves the limiter is alive). Local dev runs on port 8001 (Emergent platform); production target is 8000 — DO NOT change supervisor. PyJWT pinned at 2.8.0 — login still encodes/decodes correctly using HS256. MongoDB 3.6 pipeline-style updates have been fully removed (only place was server.py line ~907-916 gallery.created_at + site_content.analytics backfill — both now plain $set).",
+  "rca_of_the_issue": "n/a — no bugs found. Iteration 9 server-compat changes are intact and the app is fully functional on the live preview URL."
+}

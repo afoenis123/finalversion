@@ -72,7 +72,7 @@ cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env  # then edit
-uvicorn server:app --reload --port 8001
+uvicorn server:app --reload --port 8000
 
 # Frontend (in another terminal)
 cd frontend
@@ -229,6 +229,27 @@ sudo systemctl restart diwans-backend
 # Frontend
 cd ../frontend && yarn install && yarn build
 sudo systemctl reload nginx
+```
+
+## Domain & SEO checklist
+
+After the site is live, update these references with your real domain in the source:
+
+- `/app/frontend/public/index.html` → `og:image`, `canonical`, JSON-LD `@id` & `url`
+- `/app/frontend/public/sitemap.xml` → all `<loc>` URLs
+- `/app/frontend/public/robots.txt` → `Sitemap:` URL
+
+Then:
+
+1. Register your domain at [Google Search Console](https://search.google.com/search-console) and submit `https://diwanswrapping.be/sitemap.xml`.
+2. Claim/create your **Google Business Profile** with the same address, phone and opening hours used in the JSON-LD. This is the single biggest ranking factor for local service businesses.
+3. Add the same business profile to **Bing Places** and **Apple Business Connect**.
+4. Encourage every customer to leave a Google review — local 5★ count drives the map pack.
+
+## Support
+
+The admin panel is the source of truth for all editable content. Anything you can't change there (services list structure, block-types, etc.) lives in `backend/server.py` and `frontend/src/lib/i18n.js`.
+systemctl reload nginx
 ```
 
 ## Domain & SEO checklist

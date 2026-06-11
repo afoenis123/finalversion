@@ -903,10 +903,10 @@ async def on_startup():
             await db.testimonials.insert_one(item.model_dump())
         logger.info("Seeded default testimonials")
 
-    # Backfill created_at for legacy gallery items
+    # Backfill created_at for legacy gallery items (MongoDB 3.6 compatible — no pipeline)
     await db.gallery.update_many(
         {"created_at": {"$exists": False}},
-        [{"$set": {"created_at": now_iso()}}],
+        {"$set": {"created_at": now_iso()}},
     )
 
     # Backfill analytics block on legacy site_content singleton
