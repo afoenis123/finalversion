@@ -945,9 +945,11 @@ async def shutdown():
 
 # Mount router & CORS
 app.include_router(api)
+_cors = os.environ.get("CORS_ORIGINS", "*")
+_origins = [o.strip() for o in _cors.split(",")] if "," in _cors else [_cors]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
