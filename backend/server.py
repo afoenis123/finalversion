@@ -94,6 +94,11 @@ def public_rate_limit(request: Request, max_per_minute: int = 8) -> None:
     import time
     ip = request.client.host if request.client else "anon"
     now = time.time()
+    # Periodic cleanup of inactive IPs to prevent unbounded growth
+    if len(_RATE_BUCKET) > 1000:
+        for k in list(_RATE_BUCKET.keys()):
+            if not any(now - t < 60 for t in _RATE_BUCKET[k]):
+                _RATE_BUCKET.pop(k, None)
     bucket = [t for t in _RATE_BUCKET.get(ip, []) if now - t < 60]
     if len(bucket) >= max_per_minute:
         raise HTTPException(429, "Too many requests — please try again in a minute.")
@@ -703,8 +708,14 @@ async def subscribers_csv(_admin: dict = Depends(get_current_admin)):
     rows = await cursor.to_list(5000)
     lines = ["email,first_name,created_at"]
     for r in rows:
-        email = (r.get("email") or "").replace(",", " ")
-        first = (r.get("first_name") or "").replace(",", " ")
+        # Escape CSV-formula-injection: prefix risky leading chars with apostrophe
+        def _safe(v):
+            v = (v or "").replace(",", " ").replace("\n", " ").replace("\r", " ")
+            if v and v[0] in ("=", "+", "-", "@"):
+                v = "'" + v
+            return v
+        email = _safe(r.get("email"))
+        first = _safe(r.get("first_name"))
         created = r.get("created_at", "")
         lines.append(f"{email},{first},{created}")
     return PlainTextResponse(
