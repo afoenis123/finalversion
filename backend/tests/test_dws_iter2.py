@@ -21,7 +21,7 @@ def _load_url():
 BASE_URL = _load_url().rstrip('/')
 API = f"{BASE_URL}/api"
 ADMIN_USER = "admin"
-ADMIN_PASS = "wrapper172610!"
+ADMIN_PASS = "admin123"
 
 
 @pytest.fixture(scope="module")
@@ -162,7 +162,7 @@ def test_change_credentials_unauth():
 
 
 def test_change_credentials_username_then_restore():
-    """Change username admin→admin2, log in as admin2, then restore back to admin/wrapper172610!."""
+    """Change username admin→admin2, log in as admin2, then restore back to admin/admin123."""
     s1 = requests.Session()
     # Login as admin
     r = s1.post(f"{API}/auth/login", json={"username": ADMIN_USER, "password": ADMIN_PASS}, timeout=15)
@@ -201,7 +201,7 @@ def test_change_credentials_username_then_restore():
             headers={"Authorization": f"Bearer {tok2}"}, timeout=15,
         )
         assert r.status_code == 200
-        # Verify admin/wrapper172610! works again
+        # Verify admin/admin123 works again
         s5 = requests.Session()
         r = s5.post(f"{API}/auth/login", json={"username": ADMIN_USER, "password": ADMIN_PASS}, timeout=15)
         assert r.status_code == 200, f"original credentials not restored: {r.text}"

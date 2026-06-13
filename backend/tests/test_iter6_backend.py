@@ -14,7 +14,7 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://wrap-masters-8.previ
 API = f"{BASE_URL}/api"
 
 ADMIN_USER = "admin"
-ADMIN_PASS = "wrapper172610!"
+ADMIN_PASS = "admin123"
 
 
 # --------------------------------------------------------------------------- #

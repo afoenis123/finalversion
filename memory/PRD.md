@@ -8,7 +8,7 @@ Klant wil een professionele, stoere car-wrapping website met:
 - Contactformulier met berichten in admin panel
 - Prijsmatrix (voertuiggrootte × afwerking)
 - Kleuren: zwart/wit + goud (matchend met logo)
-- Login: admin / wrapper172610!
+- Login: admin / admin123
 
 ## Architecture
 - Backend: FastAPI + Motor (MongoDB) + bcrypt + PyJWT
