@@ -44,6 +44,8 @@ Klant wil een professionele, stoere car-wrapping website met:
 - iteration_7.json — confirmed Analytics save persistence after functional-setState fix; 100% green
 - iteration_8.json — Quote calculator + Testimonials carousel + Newsletter signup + GDPR cookie banner + 3 new admin tabs (Quotes/Testimonials/Subscribers w/ CSV export) + Dockerfile + docker-compose + setup script + backup script + README v2 — 15/15 backend pytest, all frontend flows green, rate-limit verified live (429 on 9th rapid POST), deployment_agent PASS ✅
 - iteration_9.json — Server-compat tightening for Ubuntu 20.04 / Python 3.8 / MongoDB 3.6 / Node 10: PyJWT pinned <=2.8.0, slimmed requirements.txt (no pandas/numpy/emergentintegrations), removed all pipeline-style $set updates, backend port → 8000 in all production artifacts, CORS now reads from env var, rate-limiter has cleanup, CSV export escapes formula-injection chars. 26/26 backend pytest pass, frontend 100%, deployment_agent PASS ✅.
+- 2026-02-05 — NPM build pipeline fix for fresh GitHub clones: added `frontend/.npmrc` (legacy-peer-deps), `frontend/package-lock.json`, removed `yarn.lock`, added `rimraf build` prebuild step. Verified `npm install && npm run build` succeeds from a clean checkout.
+- 2026-02-05 — Admin default password rolled over to `admin123` in `.env`, `.env.example`, all backend pytest fixtures, `memory/test_credentials.md` and `memory/PRD.md`. Existing admin user updated in dev DB. Login verified via `POST /api/auth/login`.
 
 ## Personas
 - **Eigenaar (admin)**: beheert content, prijzen, gallery, leest contactberichten
